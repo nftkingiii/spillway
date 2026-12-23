@@ -66,6 +66,8 @@ export function judge(sentence: string, q: Query, outcomeImplied: boolean): Verd
       const own = phrase(t).source.slice(2);
       text = text.replace(new RegExp(`\\b((increas|ris|hik|rais|reduc|cut)\\w*( (in|of|to))?( the)? ${own}( (increase|rise|hike|cut)s?)?|${own} (increase|rise|hike|cut)s?)`, "gi"), " the change ");
     }
+  // a harm other than the one asked about is not a change in the outcome
+  text = text.replace(/\b(increased |higher |elevated )?(bleeding risks?|risk of ([\w-]+ )?(bleeding|side effects|adverse (events|effects)))\b/gi, " other harms ");
   // "reducing pollution would reduce dementia" is about taking the subject away, so it says the reverse of what it seems to
   if (q.polarity === "bad" && q.subject.some((c) => new RegExp(`\\b(reduc|control|lower|cut|limit|decreas|quit|cessation)\\w*( of| in| the)?( exposure( to)?| ${phrase(c.terms[0]!).source.slice(2)})`, "i").test(text))) return undefined;
   // A clause that denies a link is read as that denial: "no association with increased risk" reports no increase.

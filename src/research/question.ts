@@ -76,7 +76,7 @@ const SYNONYMS: [RegExp, string[]][] = [
 const HEALTH = /\b(health|disease|disorder|cancer|heart|cardio\w*|stroke|diabet\w*|obes\w*|weight|blood|cholesterol|sleep|insomnia|depress\w*|anxiety|mental|cognit\w*|memory|brain|dementia|alzheimer\w*|patients?|drug|medication|therapy|treatment|vaccin\w*|infection|virus|diet\w*|food|nutrition\w*|vitamin|supplement\w*|coffee|caffeine|tea|alcohol|smok\w*|vaping|exercise|physical activity|pregnan\w*|children'?s|mortality|longevity|life expectancy|pain|injur\w*|kidney|liver|gut|microbiome|immun\w*|skin|bone|muscle|creatine|protein|fasting|sugar|salt|meat|aspirin|statins?|ozempic|semaglutide|glp-?1|covid\w*|flu|malaria|asthma|arthritis|migraine|adhd|autism)\b/i;
 const TECHNICAL = /\b(AI|artificial intelligence|machine learning|deep learning|neural|language models?|LLMs?|transformer|algorithm\w*|quantum|comput\w+|software|blockchain|crypto\w*|robot\w*|cyber\w*|batter(y|ies)|semiconductor|solar|photovoltaic|fusion|superconduct\w*|physics|astronom\w*|exoplanet|dark (matter|energy)|black hole|mathemat\w*|econom\w*|inflation|finance|5g|6g|chip)\b/i;
 
-const BAD = /\b(disease|disorder|cancer|mortality|death|risk|blood pressure|hypertension|diabetes|obesity|depression|anxiety|stroke|pain|injur\w*|cholesterol|inflammation|unemployment|inflation|emissions?|poverty|crime|infection|insomnia|dementia|stress|burnout|cost|costs|pollution|inequality|turnover)\b/i;
+const BAD = /\b(disease|disorder|cancer|mortality|death|risk|blood pressure|hypertension|diabetes|obesity|depression|anxiety|stroke|heart attacks?|fractures?|pain|injur\w*|cholesterol|inflammation|unemployment|inflation|emissions?|poverty|crime|infection|insomnia|dementia|stress|burnout|cost|costs|pollution|inequality|turnover)\b/i;
 const QUANTITY = /\b(supply|output|production|blood pressure|cholesterol|body weight|unemployment|employment|jobs|inflation|emissions?|prices?|wages?|poverty|crime|gdp|growth|turnover|demand|rents?|turnout|temperature)\b/i;
 const GOOD = /\b(weight loss|lose weight|health|quality|performance|cognition|cognitive|memory|productivity|wellbeing|well-being|satisfaction|learning|achievement|growth|employment|jobs|survival|longevity|life expectancy|sleep|function|strength|recovery|wages?|turnout|retention)\b/i;
 
@@ -162,6 +162,8 @@ function split(t: string): { subject: string[]; outcome: string | null; comparis
   let m: RegExpMatchArray | null;
   const one = (a: string, b: string | null) => ({ subject: [a], outcome: b, comparison: false });
   const two = (a: string, b: string, o: string | null) => ({ subject: [a, b], outcome: o, comparison: true });
+  if ((m = s.match(/^(.+?),? and (?:its|their|the) (?:main )?(?:causes|consequences|implications|drivers)$/i))) return one(m[1]!, null);
+  if ((m = s.match(/^(?:the )?(.+?) (?:for|in) (?:the )?(?:primary |secondary )?prevention of (.+)$/i))) return one(m[1]!, m[2]!);
   // weighing something up is a question about it, not about an outcome
   if ((m = s.match(/^(?:what (?:are|is) )?(?:the )?(?:potential |main )?(?:benefits and (?:risks|harms|drawbacks|costs)|risks and benefits|pros and cons|advantages and disadvantages) of (.+)$/i))) return one(m[1]!, null);
   if ((m = s.match(/^(?:what (?:are|is) )?(?:the )?safety of (.+)$/i))) return one(m[1]!, "safety");
@@ -238,6 +240,9 @@ export function readQuestion(question: string): Query {
   if (outcome && (lens || !outcome.terms.length)) outcome = null;
   // "cardiovascular risk" is shown as asked, and read as something where lower is better
   if (outcome && parts.outcome && /\s(risk|incidence)$/i.test(parts.outcome)) outcome.label = `${outcome.label} ${parts.outcome.match(/(risk|incidence)$/i)![0]}`;
+  // "teenagers' sleep" is found by studies of sleep, whoever's it is
+  const whose = outcome?.label.match(/^(?:teenagers?|adolescents?|children|adults?|workers?|employees?|students?|people)(?:'s|')? (.+)$/i)?.[1];
+  if (outcome && whose) outcome.terms = concept(whose, true)?.terms ?? outcome.terms;
   if (outcome) {
     outcome.loose = true;
     // "collaboration and innovation" is reached by a source about either
@@ -269,7 +274,8 @@ export function readQuestion(question: string): Query {
       !/\b(benefits?|risks?|pros|cons|safety|safe|consensus)\b/i.test(flat) &&
       (/\b(histor\w+|empire|ancient|medieval|century|dynasty)\b/i.test(flat) || (!outcome && /\b(histor\w+|empire|war|revolution|ancient|medieval|century|dynasty|invention|invented|founded|origins?|biography|theory of|difference between|how (do|does) .+ works?|what (is|are|was|were)|who (is|was|were)|when (did|was)|why (did|was|do|does|is|are))\b/i.test(flat)) || (!outcome && parts.comparison && !directional)),
     polarity: BAD.test(about) && !/\b(health|loss)\b/i.test(about) ? "bad" : GOOD.test(about) ? "good" : "neutral",
-    quantity: QUANTITY.test(about),
+    // anything else measured, like rainfall or house prices, goes up or down and is not good or bad in itself
+    quantity: QUANTITY.test(about) || (!!outcome && !BAD.test(about) && !GOOD.test(about) && !HEALTH.test(about)),
   };
 }
 

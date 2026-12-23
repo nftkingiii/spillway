@@ -101,6 +101,8 @@ const HEDGE = /\b(further|future|more|additional|larger) ([\w-]+ ){0,4}(research
 const PURPOSE = /\b(conducted to (examine|investigate|assess|test|determine)|to examine (if|whether)|(review|study) is guided|this ([\w-]+ )?(review|study) (examines|investigates|explores)|aim(s|ed)?|objectives?|purpose|this (study|review|paper|article) (investigat|examin|explor|assess|evaluat|discuss|present|provid|analy[sz]|address|summari[sz]|seek)|we (aimed|sought|investigated|examined|conducted|performed|searched|discuss|review|explore))\b/i;
 const METHOD = /\b(databases?|were searched|pubmed|embase|inclusion criteria|were included|were extracted|random-effects model|registered)\b/i;
 const CUE = /\b(in conclusion|conclusions?|overall|our (findings|results|analysis)|these (findings|results|data)|the (findings|results|evidence) (suggest|show|indicat)|we (conclude|found|find|show)|this (study|review|meta-analysis) (shows|found|suggests|indicates)|evidence (suggests|indicates|shows)|taken together)\b/i;
+/** What others had found before is context, not this source's finding. */
+const PRIOR = /\b(previous|prior|earlier|existing) (randomi[sz]ed [\w ]+|stud(y|ies)|research|reviews?|trials?|meta-analys[ei]s)\b|^keywords?\b/i;
 const EMPTY = /\b(are|is) (discussed|presented|reviewed|described|summari[sz]ed|outlined|highlighted)\b|\bimplications? (of|for) [\w ]+(are|is) /i;
 
 /** The one sentence of an abstract that best states its finding on what was asked. */
@@ -118,7 +120,7 @@ export function claimOf(d: Doc, q: Query): { claim: string; score: number; verdi
     if (q.outcome && !outcome && !matches(q.outcome, d.title)) return;
     // a sentence about something else's effect on the outcome is not read for direction
     const refers = subject > 0 || /\b(it|its|consumption|intake|supplementation|intervention|treatment|programme?|polic(y|ies)|these|this)\b/i.test(s);
-    const verdict = refers ? judge(s, q, subject > 0 && !!q.outcome && matches(q.outcome, d.title)) : undefined;
+    const verdict = refers && !PRIOR.test(s) ? judge(s, q, subject > 0 && !!q.outcome && matches(q.outcome, d.title)) : undefined;
     let score = Math.min(subject, 2) * 2 + (outcome ? 3 : 0) + (verdict ? 2 : 0) + (own.length ? 3 : 0);
     if (CUE.test(s)) score += 3;
     if (q.lens?.test(s)) score += 3;
@@ -127,6 +129,8 @@ export function claimOf(d: Doc, q: Query): { claim: string; score: number; verdi
     if (PURPOSE.test(s)) score -= 7;
     if (METHOD.test(s)) score -= 5;
     if (EMPTY.test(s)) score -= 5;
+    if (PRIOR.test(s)) score -= 4;
+    if (/^keywords?\b/i.test(s)) return;
     if (!best || score > best.score) best = { claim: s, score, verdict };
   });
   const chosen = best as { claim: string; score: number; verdict?: Verdict } | null;
