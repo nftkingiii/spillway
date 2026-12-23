@@ -1,11 +1,10 @@
-import type { Headlines } from "./headlines.ts";
 import { shift, type Data } from "./shift.ts";
 
 export type Reply = { status: number; body: unknown };
 
 const day = (v: string | null | undefined) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) ? v : null);
 
-export function createApp(data: Data, headlines: Headlines, now: () => Date = () => new Date()) {
+export function createApp(data: Data, now: () => Date = () => new Date()) {
   return async function handle(path: string, query: URLSearchParams): Promise<Reply> {
     if (path === "/incidents") {
       return {
@@ -29,6 +28,6 @@ export function createApp(data: Data, headlines: Headlines, now: () => Date = ()
       .filter((m) => m.at >= 0)
       .sort((x, y) => x.at - y.at)[0];
     const business = path === "/research" && first ? first.a : question;
-    return { status: 200, body: { question, ...(await shift(data, business, incidentDate, asOf, headlines, now(), question)) } };
+    return { status: 200, body: { question, ...shift(data, business, incidentDate, asOf, now(), question) } };
   };
 }

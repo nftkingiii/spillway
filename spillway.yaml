@@ -50,6 +50,44 @@ input_schema:
       type: string
       description: The question to research.
 
+output_schema:
+  type: object
+  properties:
+    question:
+      type: string
+    business:
+      type: string
+    as_of:
+      type: string
+    status:
+      type: string
+    incident:
+      type: object
+    confirmed:
+      type: array
+    estimated:
+      type: array
+    statements:
+      type: array
+    competitors:
+      type: array
+    before_after:
+      type: array
+    unknown:
+      type: array
+    answer:
+      type: string
+    reason:
+      type: string
+    sources:
+      type: array
+    source_count:
+      type: number
+    brief:
+      type: string
+    confidence:
+      type: number
+
 semantics:
   signal_mapping:
     label_field: answer

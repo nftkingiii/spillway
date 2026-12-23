@@ -1,4 +1,5 @@
-import { sydneyDay, type Headline, type Headlines } from "./headlines.ts";
+const sydney = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney", year: "numeric", month: "2-digit", day: "2-digit" });
+const sydneyDay = (at: Date): string => sydney.format(at);
 
 export type Evidence = {
   id: string;
@@ -42,36 +43,13 @@ export function findIncident(data: Data, business: string, incidentDate?: string
   return matches.sort((a, b) => b.incident_date.localeCompare(a.incident_date))[0] ?? null;
 }
 
-async function announcements(incident: Incident, companies: { name: string; ticker: string | null }[], asOf: string, headlines: Headlines) {
-  const items: Headline[] = [];
-  // later headlines belong to other events
-  const windowEnd = new Date(Date.parse(incident.incident_date) + 120 * 86_400_000).toISOString().slice(0, 10);
-  const unavailable: string[] = [];
-  await Promise.all(
-    companies.map(async ({ name, ticker }) => {
-      if (!ticker) return;
-      try {
-        for (const h of await headlines(ticker)) {
-          if (h.date >= incident.incident_date && h.date <= asOf && h.date <= windowEnd && /cyber|sales|trading|guidance|update|half|quarter|results/i.test(h.headline)) {
-            items.push({ company: name, ticker, ...h, url: `https://www.asx.com.au/markets/company/${ticker}` });
-          }
-        }
-      } catch {
-        unavailable.push(ticker);
-      }
-    }),
-  );
-  items.sort((a, b) => a.date.localeCompare(b.date));
-  return { items, unavailable, note: "Headlines only, from the few newest announcements per company. A headline is not a sales figure." };
-}
-
 /** A competitor the question asks about, matched on any capitalised word of its name. */
 function askedAbout<T extends { name: string }>(question: string, competitors: T[]): T | undefined {
   const generic = /^(independent|grocers|warehouse|chemist|and|non|grocery|overlap)$/i;
   return competitors.find((c) => (c.name.match(/[A-Za-z]{3,}/g) ?? []).some((w) => !generic.test(w) && named(question, w)));
 }
 
-export async function shift(data: Data, business: string, incidentDate: string | null, asOf: string | null, headlines: Headlines, now: Date, question = "") {
+export function shift(data: Data, business: string, incidentDate: string | null, asOf: string | null, now: Date, question = "") {
   const today = sydneyDay(now);
   const cutoff = asOf && asOf < today ? asOf : today;
   const incident = findIncident(data, business, incidentDate);
@@ -157,7 +135,6 @@ export async function shift(data: Data, business: string, incidentDate: string |
     competitors,
     before_after,
     unknown,
-    live_announcements: await announcements(incident, [{ name: incident.business, ticker: incident.ticker }, ...competitors], cutoff, headlines),
     answer: summary,
     reason: `${seen.length} checked quote(s) published by ${cutoff}; records last checked ${data.checked_on}`,
     sources,

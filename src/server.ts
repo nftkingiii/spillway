@@ -1,10 +1,9 @@
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createApp } from "./app.ts";
-import { liveHeadlines } from "./headlines.ts";
 
 const data = JSON.parse(readFileSync(new URL("../data/incidents.json", import.meta.url), "utf8"));
-const handle = createApp(data, liveHeadlines());
+const handle = createApp(data);
 const minerYaml = readFileSync(new URL("../spillway.yaml", import.meta.url));
 
 const LIMIT_PER_MINUTE = Number(process.env.SPILLWAY_LIMIT_PER_MINUTE ?? 240);

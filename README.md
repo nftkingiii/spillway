@@ -42,7 +42,6 @@ $env:PORT = "8080"; npm start
 - `competitors[].gain_from_incident` says whether a source says the company gained; `figure` says whether anyone has put a number on that company.
 - `linked_to_incident: false` marks a published figure whose source does not connect it to the incident (nib's growth is the example). It is never counted as a gain.
 - Figures with different periods or measures are never subtracted from one another.
-- `live_announcements` are ASX headlines within 120 days of the incident. They point at things to read; they are not figures.
 - `confidence` is a fixed label: 0.85 with a confirmed figure, 0.6 with estimates only, 0 when unknown. It is not a probability.
 
 ## Real examples (run 23 December 2026 UTC)
@@ -72,13 +71,12 @@ GET /research?question=Did Aldi gain from the Woolworths cyber attack?
 | Medibank and nib results releases | company figures | copyright the company; short quotes with attribution and link |
 | ABC News, BleepingComputer, The Nightly | company statements and analyst views as reported | copyright the publisher; one or two sentences quoted with attribution and link. Check before any commercial use |
 | [ABS Monthly Household Spending Indicator](https://www.abs.gov.au/statistics/economy/finance/monthly-household-spending-indicator/latest-release) | industry-wide baseline | CC BY 4.0 |
-| ASX announcement headlines (`asx.api.markitdigital.com`, the feed behind asx.com.au) | live headlines only | **Unofficial use of an undocumented endpoint; ASX terms do not license redistribution.** Fine for a prototype; remove `liveHeadlines` or license it for a product |
 
 Tried and not used: `data.api.abs.gov.au` (503); ABS Retail Trade (ceased after June 2025); woolworthsgroup.com.au, the ACCC site, the RBA CSV tables and Market Index (403 to automated requests, not worked around); GDELT (rate limited).
 
 ## Cost
 
-One small Node process and a JSON file. Upstream traffic is at most one headline request per company per 10 minutes.
+One small Node process and a JSON file. It makes no upstream requests while answering.
 
 ## Limitations and not verified
 
