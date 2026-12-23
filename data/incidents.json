@@ -1,0 +1,293 @@
+{
+  "checked_on": "2026-12-23",
+  "incidents": [
+    {
+      "id": "woolworths-2026-12",
+      "business": "Woolworths",
+      "aliases": [
+        "woolworths",
+        "woolies",
+        "wow",
+        "woolworths group"
+      ],
+      "ticker": "WOW",
+      "sector": "supermarkets",
+      "incident_date": "2026-12-08",
+      "description": "Cyber incidents that took Woolworths online shopping offline and disrupted stores and distribution.",
+      "competitors": [
+        {
+          "name": "Coles",
+          "ticker": "COL",
+          "named_by": [
+            "coles-q1-comparison",
+            "coles-360"
+          ]
+        },
+        {
+          "name": "Aldi",
+          "ticker": null,
+          "named_by": [
+            "aldi-uplift"
+          ]
+        },
+        {
+          "name": "Independent grocers (Metcash / IGA)",
+          "ticker": "MTS",
+          "named_by": [
+            "independents-benefit"
+          ]
+        },
+        {
+          "name": "Bunnings, Chemist Warehouse and Amazon (non-grocery overlap)",
+          "ticker": null,
+          "named_by": [
+            "independents-benefit"
+          ]
+        }
+      ],
+      "evidence": [
+        {
+          "id": "wow-q1",
+          "company": "Woolworths",
+          "phase": "before",
+          "basis": "confirmed",
+          "linked_to_incident": false,
+          "published": "2026-10-30",
+          "publisher": "The Nightly",
+          "source_type": "press_report",
+          "url": "https://thenightly.com.au/business/coles-vows-to-doubles-down-on-value-as-sales-growth-outpaced-by-rival-woolworths-c-23091784",
+          "quote": "compared to Woolworths’ first quarter increase of 6.9 per cent.",
+          "measure": "Woolworths sales growth, first quarter FY27"
+        },
+        {
+          "id": "coles-q1",
+          "company": "Coles",
+          "phase": "before",
+          "basis": "confirmed",
+          "linked_to_incident": false,
+          "published": "2026-10-30",
+          "publisher": "The Nightly",
+          "source_type": "press_report_of_company_figures",
+          "url": "https://thenightly.com.au/business/coles-vows-to-doubles-down-on-value-as-sales-growth-outpaced-by-rival-woolworths-c-23091784",
+          "quote": "Coles’ supermarket sales for the 13 weeks to September 27 totalled $10.3 billion — up from nearly $10b year-on-year.",
+          "measure": "Supermarkets sales, first quarter FY27 (13 weeks)"
+        },
+        {
+          "id": "coles-q1-comparison",
+          "company": "Coles",
+          "phase": "before",
+          "basis": "confirmed",
+          "linked_to_incident": false,
+          "published": "2026-10-30",
+          "publisher": "The Nightly",
+          "source_type": "press_report",
+          "url": "https://thenightly.com.au/business/coles-vows-to-doubles-down-on-value-as-sales-growth-outpaced-by-rival-woolworths-c-23091784",
+          "quote": "Coles shares have plunged after the supermarket giant revealed an underwhelming sales growth gap to rival Woolworths",
+          "measure": "Coles sales growth gap to Woolworths"
+        },
+        {
+          "id": "wow-180",
+          "company": "Woolworths",
+          "phase": "after",
+          "basis": "confirmed",
+          "linked_to_incident": true,
+          "published": "2026-12-15",
+          "publisher": "BleepingComputer, quoting the Woolworths ASX notice of 14 December",
+          "source_type": "press_quote_of_company_statement",
+          "url": "https://www.bleepingcomputer.com/news/security/woolworths-reports-180-million-sales-loss-after-cyberattacks/",
+          "quote": "Group sales to 13 December have been negatively impacted by approximately $180 million with an impact of approximately $140 million in Australian Food",
+          "measure": "Group sales lost, 8 to 13 December"
+        },
+        {
+          "id": "wow-further",
+          "company": "Woolworths",
+          "phase": "after",
+          "basis": "statement",
+          "linked_to_incident": true,
+          "published": "2026-12-15",
+          "publisher": "BleepingComputer, quoting the Woolworths ASX notice of 14 December",
+          "source_type": "press_quote_of_company_statement",
+          "url": "https://www.bleepingcomputer.com/news/security/woolworths-reports-180-million-sales-loss-after-cyberattacks/",
+          "quote": "Until eCommerce operations and system functionality are restored, a further impact to sales and earnings is expected."
+        },
+        {
+          "id": "coles-360",
+          "company": "Coles",
+          "phase": "after",
+          "basis": "estimated",
+          "linked_to_incident": true,
+          "published": "2026-12-23",
+          "publisher": "ABC News, quoting the Coles ASX statement of 23 December",
+          "source_type": "press_quote_of_company_statement",
+          "url": "https://www.abc.net.au/news/2026-12-23/coles-sales-boost-as-woolworths-struggles-to-recover/107527820",
+          "quote": "estimates an increase of approximately $360 million in supermarket sales revenue arising from this competitor disruption",
+          "measure": "Extra supermarket sales, 8 to 22 December",
+          "estimated_by": "Coles itself"
+        },
+        {
+          "id": "coles-online",
+          "company": "Coles",
+          "phase": "after",
+          "basis": "statement",
+          "linked_to_incident": true,
+          "published": "2026-12-23",
+          "publisher": "ABC News, quoting the Coles ASX statement of 23 December",
+          "source_type": "press_quote_of_company_statement",
+          "url": "https://www.abc.net.au/news/2026-12-23/coles-sales-boost-as-woolworths-struggles-to-recover/107527820",
+          "quote": "online sales have accounted for a higher proportion of these incremental sales than typically observed across supermarkets."
+        },
+        {
+          "id": "wow-weekly",
+          "company": "Woolworths",
+          "phase": "after",
+          "basis": "estimated",
+          "linked_to_incident": true,
+          "published": "2026-12-23",
+          "publisher": "ABC News, quoting MST Marquee analyst Craig Woolford",
+          "source_type": "analyst_in_press",
+          "url": "https://www.abc.net.au/news/2026-12-23/coles-sales-boost-as-woolworths-struggles-to-recover/107527820",
+          "quote": "For every week there's close to $200 million of lost sales that Woolworths is experiencing.",
+          "measure": "Sales lost per week",
+          "estimated_by": "Craig Woolford, MST Marquee"
+        },
+        {
+          "id": "coles-15pc",
+          "company": "Coles",
+          "phase": "after",
+          "basis": "estimated",
+          "linked_to_incident": true,
+          "published": "2026-12-23",
+          "publisher": "ABC News, quoting MST Marquee analyst Craig Woolford",
+          "source_type": "analyst_in_press",
+          "url": "https://www.abc.net.au/news/2026-12-23/coles-sales-boost-as-woolworths-struggles-to-recover/107527820",
+          "quote": "We might see an uplift in sales at Coles of something like 15 per cent",
+          "measure": "Possible sales uplift during the disruption",
+          "estimated_by": "Craig Woolford, MST Marquee"
+        },
+        {
+          "id": "aldi-uplift",
+          "company": "Aldi",
+          "phase": "after",
+          "basis": "estimated",
+          "linked_to_incident": true,
+          "published": "2026-12-23",
+          "publisher": "ABC News, reporting MST Marquee analyst Craig Woolford",
+          "source_type": "analyst_in_press",
+          "url": "https://www.abc.net.au/news/2026-12-23/coles-sales-boost-as-woolworths-struggles-to-recover/107527820",
+          "quote": "Aldi, which has faced its own cyber incident, will also see a sale uplift, he said.",
+          "estimated_by": "Craig Woolford, MST Marquee"
+        },
+        {
+          "id": "independents-benefit",
+          "company": "Independent grocers (Metcash / IGA)",
+          "phase": "after",
+          "basis": "estimated",
+          "linked_to_incident": true,
+          "published": "2026-12-23",
+          "publisher": "ABC News",
+          "source_type": "analyst_in_press",
+          "url": "https://www.abc.net.au/news/2026-12-23/coles-sales-boost-as-woolworths-struggles-to-recover/107527820",
+          "quote": "Independent supermarkets under Metcash and independent grocery chains, as well as specialty retailers like Bunnings and Chemist Warehouse, other pharmacy retailers, and online giant Amazon will also stand to benefit.",
+          "estimated_by": "an analyst view reported by ABC News"
+        },
+        {
+          "id": "abs-oct",
+          "company": "All Australian households",
+          "phase": "before",
+          "basis": "confirmed",
+          "linked_to_incident": false,
+          "published": "2026-11-30",
+          "publisher": "Australian Bureau of Statistics",
+          "source_type": "official_statistics",
+          "url": "https://www.abs.gov.au/statistics/economy/finance/monthly-household-spending-indicator/latest-release",
+          "quote": "In October 2026, household spending: rose 0.1% month-on-month on a current price, seasonally adjusted basis.",
+          "measure": "Total household spending, all industries (no company split)"
+        }
+      ],
+      "pending": [
+        {
+          "from": "2026-11-30",
+          "until": "2027-02-09",
+          "what": "ABS household spending for December 2026, the first official month covering the incident, is due 9 February 2027."
+        }
+      ]
+    },
+    {
+      "id": "medibank-2022-10",
+      "business": "Medibank",
+      "aliases": [
+        "medibank",
+        "medibank private",
+        "mpl",
+        "ahm"
+      ],
+      "ticker": "MPL",
+      "sector": "private health insurance",
+      "incident_date": "2022-10-12",
+      "description": "Cybercrime event in which Medibank customer data was stolen, October 2022.",
+      "competitors": [
+        {
+          "name": "nib",
+          "ticker": "NHF",
+          "named_by": [
+            "nib-growth"
+          ]
+        }
+      ],
+      "evidence": [
+        {
+          "id": "mb-1h22",
+          "company": "Medibank",
+          "phase": "before",
+          "basis": "confirmed",
+          "linked_to_incident": false,
+          "published": "2023-02-23",
+          "publisher": "Medibank",
+          "source_type": "company_release",
+          "url": "https://www.medibank.com.au/content/dam/retail/about-assets/pdfs/investor-centre/results/HY23_Results_Media_Release.pdf",
+          "quote": "0.1% or 1,700 policyholders in the past 6 months, well below 1H22 (1.5%).",
+          "measure": "Resident policyholder growth, half year (1H22 1.5%, then 1H23 0.1%)"
+        },
+        {
+          "id": "mb-loss",
+          "company": "Medibank",
+          "phase": "after",
+          "basis": "confirmed",
+          "linked_to_incident": true,
+          "published": "2023-02-23",
+          "publisher": "Medibank",
+          "source_type": "company_release",
+          "url": "https://www.medibank.com.au/content/dam/retail/about-assets/pdfs/investor-centre/results/HY23_Results_Media_Release.pdf",
+          "quote": "the loss of almost 13,000 policies since the end of September resulted in growth of 0.1% or 1,700 policyholders in the past 6 months",
+          "measure": "Resident policies lost, October to December 2022"
+        },
+        {
+          "id": "mb-cause",
+          "company": "Medibank",
+          "phase": "after",
+          "basis": "statement",
+          "linked_to_incident": true,
+          "published": "2023-02-23",
+          "publisher": "Medibank",
+          "source_type": "company_release",
+          "url": "https://www.medibank.com.au/content/dam/retail/about-assets/pdfs/investor-centre/results/HY23_Results_Media_Release.pdf",
+          "quote": "customer retention impacted by the diversion of resources to support higher call volumes following the cybercrime event."
+        },
+        {
+          "id": "nib-growth",
+          "company": "nib",
+          "phase": "after",
+          "basis": "confirmed",
+          "linked_to_incident": false,
+          "published": "2023-02-20",
+          "publisher": "nib holdings",
+          "source_type": "company_release",
+          "url": "https://announcements.asx.com.au/asxpdf/20230220/pdf/45lrv9j32mfchc.pdf",
+          "quote": "nib's core arhi business reported premium revenue growth of 4.3% to $1.2 billion as a result of the 2022 annual price increase and net policyholder growth of 4.2%",
+          "measure": "Resident policyholder growth, 12 months to 31 December 2022"
+        }
+      ],
+      "pending": []
+    }
+  ]
+}
