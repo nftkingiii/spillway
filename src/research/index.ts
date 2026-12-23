@@ -1,0 +1,60 @@
+import { createHttpFactory, type HttpDeps } from "./http.ts";
+import { readQuestion } from "./question.ts";
+import { openAlex, sourcesFor, type Doc } from "./sources.ts";
+import { readSupplied, synthesiseSupplied } from "./supplied.ts";
+import { compose, nothing, read, type Result } from "./synth.ts";
+
+export interface Deps extends HttpDeps {
+  now?: () => Date;
+}
+
+export function createResearch(deps: Deps) {
+  const session = createHttpFactory(deps);
+  return async function research(question: string) {
+    const out = (r: Result) => ({ question, ...r, source_count: r.sources.length });
+    const supplied = readSupplied(question);
+    if (supplied) return out(synthesiseSupplied(supplied));
+
+    const q = readQuestion(question);
+    const year = (deps.now?.() ?? new Date()).getUTCFullYear();
+    const http = session();
+    const docs: Doc[] = [];
+    const searched = new Set<string>();
+    const failed = new Set<string>();
+    const run = async (s: ReturnType<typeof openAlex>) => {
+      try {
+        docs.push(...(await s.run()));
+        searched.add(s.name);
+      } catch (e) {
+        failed.add(s.name);
+        console.warn(`${s.name}: ${e instanceof Error ? e.message : e}`);
+      }
+    };
+    // Sources answer in any order, so they are gathered in the order asked for: the same replies give the same answer.
+    const slots: Doc[][] = [];
+    await Promise.all(
+      sourcesFor(http, q, year).map(async (s, i) => {
+        try {
+          slots[i] = await s.run();
+          searched.add(s.name);
+        } catch (e) {
+          failed.add(s.name);
+          console.warn(`${s.name}: ${e instanceof Error ? e.message : e}`);
+        }
+      }),
+    );
+    docs.push(...slots.flatMap((d) => d ?? []));
+    // the backup, only when the others found too little
+    if (!q.reference && http.left() > 3_000 && read(docs, q, year).length < 2) await run(openAlex(http, q));
+    const down = [...failed].filter((n) => !searched.has(n));
+    try {
+      return out(compose(q, docs, year, [...searched], down));
+    } catch (e) {
+      // an abstract no one foresaw must not turn into a server error
+      console.error(e);
+      return out(nothing(q, [...searched], down));
+    }
+  };
+}
+
+export type Research = ReturnType<typeof createResearch>;
