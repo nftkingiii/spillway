@@ -17,13 +17,16 @@ export interface Http {
 
 // NCBI allows 3 requests a second without a key and arXiv asks for one every 3 seconds. The rest are politeness.
 const SPACING: Record<string, number> = {
-  "eutils.ncbi.nlm.nih.gov": 400,
+  "eutils.ncbi.nlm.nih.gov": 500,
   "export.arxiv.org": 3100,
   "api.crossref.org": 250,
   "www.ebi.ac.uk": 120,
   "en.wikipedia.org": 150,
   "api.openalex.org": 250,
 };
+
+// Crossref's public pool and arXiv allow one request at a time from a caller.
+const ONE_AT_A_TIME = new Set(["api.crossref.org", "export.arxiv.org"]);
 
 class HttpStatus extends Error {
   status: number;
@@ -41,10 +44,24 @@ export function createHttpFactory(deps: HttpDeps) {
   const resting = new Map<string, number>();
   const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
+  /** The last request to each one-at-a-time host, which the next waits for. */
+  const busy = new Map<string, Promise<unknown>>();
+
   return function session(): Http {
     const deadline = Date.now() + (deps.budgetMs ?? 16_000);
 
     async function text(url: string): Promise<string> {
+      const only = new URL(url).host;
+      if (!ONE_AT_A_TIME.has(only)) return request(url);
+      const turn = (busy.get(only) ?? Promise.resolve()).then(
+        () => request(url),
+        () => request(url),
+      );
+      busy.set(only, turn);
+      return turn;
+    }
+
+    async function request(url: string): Promise<string> {
       const hit = cache.get(url);
       if (hit && Date.now() - hit.at < 3_600_000) return hit.body;
       const host = new URL(url).host;
