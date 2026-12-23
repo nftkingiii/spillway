@@ -82,7 +82,7 @@ GET /research?question=Did Aldi gain from the Woolworths cyber attack?
 |---|---|---|
 | [Europe PMC REST](https://europepmc.org/RestfulWebService) | abstracts, publication types | free to query; abstracts remain copyright their publishers or authors ([copyright](https://europepmc.org/Copyright)) |
 | [PubMed E-utilities](https://www.ncbi.nlm.nih.gov/books/NBK25497/) | abstracts of reviews and trials (health questions) | at most 3 requests a second without a key (spaced 400 ms here); [NLM terms](https://www.ncbi.nlm.nih.gov/home/about/policies/); abstracts may be copyrighted |
-| [Crossref REST](https://api.crossref.org/) | abstracts across all subjects | metadata is free to reuse; abstracts remain copyright their publishers; public pool, no `mailto` sent |
+| [Crossref REST](https://api.crossref.org/) | abstracts across all subjects | metadata is free to reuse; abstracts remain copyright their publishers; public pool, one request at a time, no `mailto` sent; left out when many questions arrive at once |
 | [arXiv API](https://info.arxiv.org/help/api/tou.html) | preprints (technology, physics, economics) | one request every 3 seconds; metadata CC0, papers under their own licences |
 | [Wikipedia API](https://www.mediawiki.org/wiki/API:Main_page) | background and questions of record | text CC BY-SA 4.0, attributed by page link |
 | [OpenAlex](https://docs.openalex.org/) | backup when the others find little | data CC0; anonymous callers are rate limited |

@@ -390,7 +390,7 @@ export function compose(q: Query, docs: Doc[], now: number, searched: string[], 
   const confidence = Math.round(Math.min(0.85, 0.25 + pooled * 0.1 + (clear ? 0.2 : 0) + urls.length * 0.02) * 100) / 100;
   return {
     answer: parts.join("\n\n"),
-    brief: clip(brief.charAt(0).toUpperCase() + brief.slice(1), 80),
+    brief: clip(brief.replace(/^(first|second|third|finally|moreover|furthermore|however|notably|thus|overall|in conclusion|in addition|additionally),\s*/i, "").replace(/^./, (c) => c.toUpperCase()), 80),
     sources: urls,
     confidence,
     status: "synthesised",

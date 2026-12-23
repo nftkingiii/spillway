@@ -6,6 +6,7 @@ export interface HttpDeps {
   budgetMs?: number;
   requestTimeoutMs?: number;
   spacingMs?: Record<string, number>;
+  queueMs?: number;
 }
 
 export interface Http {
@@ -53,12 +54,20 @@ export function createHttpFactory(deps: HttpDeps) {
     async function text(url: string): Promise<string> {
       const only = new URL(url).host;
       if (!ONE_AT_A_TIME.has(only)) return request(url);
-      const turn = (busy.get(only) ?? Promise.resolve()).then(
-        () => request(url),
-        () => request(url),
-      );
-      busy.set(only, turn);
-      return turn;
+      // wait a turn, but not so long that one slow answer holds every question behind it
+      let gaveUp = false;
+      let started = () => {};
+      const turn = (busy.get(only) ?? Promise.resolve()).then(() => {
+        if (gaveUp) throw new Error(`${only} is busy`);
+        started();
+        return request(url);
+      });
+      busy.set(only, turn.catch(() => {}));
+      return new Promise<string>((resolve, reject) => {
+        const timer = setTimeout(() => ((gaveUp = true), reject(new Error(`${only} is busy`))), deps.queueMs ?? 4_000);
+        started = () => clearTimeout(timer);
+        turn.then(resolve, reject).finally(() => clearTimeout(timer));
+      });
     }
 
     async function request(url: string): Promise<string> {
