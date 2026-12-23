@@ -3,12 +3,13 @@ kind: miner
 id: 7310432
 slug: spillway
 protocol: generic
-name: Spillway Spending Shifts
+name: Spillway Research Synthesis
 description: >
-  Where customer spending moves after a company's cyber incident: the affected business's published sales effect,
-  competitors named by sources, before and after figures, and company statements, each with a verbatim quote, link and
-  date. Confirmed, estimated and unknown are kept apart, and as_of hides later information. Covers a small hand-checked
-  set of Australian incidents and says unknown for the rest. No model and no API keys.
+  Combines findings from several published sources into one cited answer: the combined reading first, where sources
+  agree and differ, the strength of evidence, effect sizes quoted from abstracts, then citations. Reads Europe PMC,
+  PubMed, Crossref, arXiv and Wikipedia (OpenAlex as a backup), or the text a question supplies itself. Extractive:
+  findings are quoted, not written by a model. Speciality: where customer spending moves after a company's cyber
+  incident, from hand-checked records. No API keys.
 base_url: http://localhost:8080
 
 rate_limit_per_sec: 2
@@ -18,22 +19,33 @@ circuit_cooldown_seconds: 30
 
 limitations:
   - code: MAX_PARAM_LENGTH
-    message: the question is read up to 500 characters
+    message: a question is read up to 6000 characters; longer ones are refused
     param: question
     property: length
-    value_num: 500
+    value_num: 6000
     operator: lte
-  - code: COVERED_INCIDENTS
-    message: only incidents listed at /incidents have records (Woolworths December 2026, Medibank October 2022); others answer unknown.
+  - code: EXTRACTIVE_SYNTHESIS
+    message: >
+      No language model. Conclusion sentences are selected from abstracts and reference pages and their direction is
+      judged by wording rules, which can misread a sentence or pick a narrower study. It is not a systematic review.
+  - code: ABSTRACTS_ONLY
+    message: Full texts are not read, so effect sizes appear only when an abstract states them.
+  - code: SOURCE_AVAILABILITY
+    message: A source that is slow or down is left out and the answer says so.
+  - code: SPENDING_SHIFT_COVERAGE
+    message: >
+      Spending-shift questions are answered only from the records at /incidents (Woolworths December 2026, Medibank
+      October 2022); other companies answer unknown.
 
 endpoints:
   - path: /research
     external_path: /research
     method: GET
     description: >
-      RESEARCH_SYNTHESIS_GENERAL. Answers "where did customer spending go after the cyber incident at this company",
-      synthesised from dated published sources with each quoted, for example "Which competitors gained sales after the
-      Woolworths cyber attack?". Gains are never inferred from another company's losses.
+      RESEARCH_SYNTHESIS_GENERAL. Synthesises what several sources say about a question into one cited answer, for
+      example "Summarize what the latest studies say about coffee's effect on heart health." A question may also supply
+      its own findings to synthesise. Questions about where customer spending went after a company's cyber incident are
+      answered from checked records.
     intents: [RESEARCH_SYNTHESIS_GENERAL]
     params:
       query:
@@ -41,7 +53,7 @@ endpoints:
           - name: question
             type: string
             intents: ["*"]
-            description: "Question naming the affected company; 'as of YYYY-MM-DD' limits it to what was known then."
+            description: The research question, optionally with the text to synthesise.
 
 input_schema:
   type: object
@@ -52,14 +64,35 @@ input_schema:
 
 output_schema:
   type: object
+  required: [question, answer, brief, sources, source_count]
   properties:
     question:
       type: string
+    answer:
+      type: string
+      description: The combined finding first, then the sources' claims, strength of evidence and citations.
+    brief:
+      type: string
+      description: One plain line. At most 80 characters for a general question.
+    sources:
+      type: array
+      items:
+        type: string
+      description: URLs cited, or the supplied items.
+    source_count:
+      type: number
+    status:
+      type: string
+      description: synthesised or nothing_found; evidence or unknown for a spending-shift question.
+    confidence:
+      type: number
+      description: A fixed heuristic from the kind and agreement of evidence, not a probability.
+    reason:
+      type: string
     business:
       type: string
+      description: Spending-shift answers only, with the fields below.
     as_of:
-      type: string
-    status:
       type: string
     incident:
       type: object
@@ -75,18 +108,6 @@ output_schema:
       type: array
     unknown:
       type: array
-    answer:
-      type: string
-    reason:
-      type: string
-    sources:
-      type: array
-    source_count:
-      type: number
-    brief:
-      type: string
-    confidence:
-      type: number
 
 semantics:
   signal_mapping:

@@ -1,15 +1,25 @@
 # Spillway
 
-After a company's cyber incident, where does the customer spending go? Spillway answers only from published sources: the affected business's own sales effect, competitors that a source names, before and after figures, and company statements, each with a verbatim quote, link and date. **Confirmed**, **estimated** and **unknown** are kept apart, and `as_of` hides anything published later. No model, no API keys, no paid services.
+Spillway combines what several sources say about a question into one cited answer. Its speciality is one question in particular: after a company's cyber incident, where does the customer spending go? Spillway answers only from published sources: the affected business's own sales effect, competitors that a source names, before and after figures, and company statements, each with a verbatim quote, link and date. **Confirmed**, **estimated** and **unknown** are kept apart, and `as_of` hides anything published later. No model, no API keys, no paid services.
 
-It is a **hand-checked record**, not a crawler. Two incidents are covered:
+Two routes sit behind `/research`:
 
-- Woolworths, December 2026 (supermarkets)
-- Medibank, October 2022 (private health insurance), picked as an older case whose figures are in company releases
+- **Spending shift** (the speciality): a **hand-checked record**, not a crawler. Woolworths, December 2026 (supermarkets) and Medibank, October 2022 (private health insurance, picked as an older case whose figures are in company releases). A spending question about another company is answered `unknown`.
+- **General research**: everything else, described below.
 
-Anything else is answered `unknown`.
+A question goes to the records when it is about a recorded company's lost or gained customers, spending or sales and mentions the incident or a recorded competitor; when it asks the same of another named company after a cyber incident; or when it uses `as_of`, `incident_date` or `business`. Mentioning Woolworths or Medibank in any other context goes to general research.
 
-Telegraph intent: `RESEARCH_SYNTHESIS_GENERAL` (`question` in; `answer`, `source_count`, `sources`, `brief` out). It fits because the work is combining several dated sources into one cited answer. `FINANCIAL_DATA_GENERAL` is scored on market capitalisation and volume; `NEWS_SEARCH_GENERAL` returns coverage, not a reconciled answer.
+## General research
+
+1. A question that brings its own material (numbered or listed findings, "Synthesise these findings: ...", a dated series) is synthesised from that text only, with no request made.
+2. Otherwise the question is read for what acts on what ("effect of X on Y", "X vs Y") and each source is searched.
+3. A study is kept only if it is about the subject asked and reaches the outcome asked about. Protocols, corrections, retractions, animal studies (for health questions) and studies of a remedy for the thing asked about are dropped.
+4. From each abstract the conclusion sentence is picked. Its direction (favourable, unfavourable, higher, lower, no clear effect, mixed) is judged by wording rules, and left unread when unsure.
+5. The answer leads with the combined reading, then what each source says (quoted), where they agree and differ, the strength of evidence (study types, years, how many), effect sizes only where an abstract states them, and the citations. `brief` is at most 80 characters.
+
+Every well-formed question gets HTTP 200 within about 20 seconds: each request has a timeout and one retry, the whole question has a 16 second budget, and a source that fails is named in the answer. When nothing relevant is found the answer says so. A missing question, or one over 6000 characters, is a 400.
+
+Telegraph intent: `RESEARCH_SYNTHESIS_GENERAL` (`question` in; `answer`, `source_count`, `sources`, `brief` out). `FINANCIAL_DATA_GENERAL` is scored on market capitalisation and volume; `NEWS_SEARCH_GENERAL` returns coverage, not a reconciled answer.
 
 ## Run
 
@@ -22,18 +32,18 @@ $env:PORT = "8080"; npm start
 
 `PORT` and `HOST` set the listen address; `SPILLWAY_LIMIT_PER_MINUTE` (default 240) the per-IP limit. `spillway.yaml` is served at `/spillway.yaml`; its `base_url` and `id` are placeholders to set at registration.
 
-`npm run verify` refetches every cited page and checks each quote is still there word for word. It needs `pdftotext` for the two PDF releases. On 23 December 2026 all 16 quotes passed.
+The tests use made-up fixtures and no network. `npm run verify` refetches every page cited by the incident records and checks each quote is still there word for word. It needs `pdftotext` for the two PDF releases. On 23 December 2026 all 16 quotes passed.
 
 ## Endpoints
 
 | Route | Does |
 |---|---|
 | `GET /shift?business=&incident_date=&as_of=` | the structured answer |
-| `GET /research?question=&as_of=` | the same from a free question ("... as of 2026-12-16" also works) |
+| `GET /research?question=&as_of=` | general research synthesis, or the spending-shift answer (see above) |
 | `GET /incidents` | what is covered |
 | `GET /health` | liveness |
 
-## Reading an answer
+## Reading a spending-shift answer
 
 - `confirmed`: a figure reported for what has happened.
 - `estimated`: anyone's estimate or forecast, with `estimated_by`. Coles' own $360 million is here, because Coles calls it an estimate.
@@ -44,7 +54,7 @@ $env:PORT = "8080"; npm start
 - Figures with different periods or measures are never subtracted from one another.
 - `confidence` is a fixed label: 0.85 with a confirmed figure, 0.6 with estimates only, 0 when unknown. It is not a probability.
 
-## Real examples (run 23 December 2026 UTC)
+## Spending-shift examples (run 23 December 2026 UTC)
 
 | Question | Answer in short |
 |---|---|
@@ -52,8 +62,8 @@ $env:PORT = "8080"; npm start
 | How much did Coles gain from the Woolworths outage? | estimated, about $360m, with the Coles wording quoted |
 | Did Aldi gain from the Woolworths cyber attack? | an analyst expects a gain; no figure published |
 | Did Woolworths lose sales to Bunnings? | an analyst view that it stands to benefit; no figure |
-| Where did spending go, as of 2026-12-16? | only the $180m loss; Coles' gain unknown; Aldi not yet listed |
-| What was known as of 2026-12-01? | unknown: no incident had happened |
+| Where did spending go after the Woolworths attack, as of 2026-12-16? | only the $180m loss; Coles' gain unknown; Aldi not yet listed |
+| Woolworths sales after the outage as of 2026-12-01? | unknown: no incident had happened |
 | Which insurers gained customers after the Medibank cyber attack? | Medibank lost almost 13,000 policies (confirmed); nib's gain unknown |
 | Where did Medibank's customers go, as of 2022-12-31? | unknown: nothing published yet |
 | Did nib gain customers from Medibank? | unknown: nib grew 4.2% over 12 months but did not link it to Medibank |
@@ -66,6 +76,21 @@ GET /research?question=Did Aldi gain from the Woolworths cyber attack?
 
 ## Sources and terms
 
+### General research (live, keyless)
+
+| Source | Used for | Licence and terms |
+|---|---|---|
+| [Europe PMC REST](https://europepmc.org/RestfulWebService) | abstracts, publication types | free to query; abstracts remain copyright their publishers or authors ([copyright](https://europepmc.org/Copyright)) |
+| [PubMed E-utilities](https://www.ncbi.nlm.nih.gov/books/NBK25497/) | abstracts of reviews and trials (health questions) | at most 3 requests a second without a key (spaced 400 ms here); [NLM terms](https://www.ncbi.nlm.nih.gov/home/about/policies/); abstracts may be copyrighted |
+| [Crossref REST](https://api.crossref.org/) | abstracts across all subjects | metadata is free to reuse; abstracts remain copyright their publishers; public pool, no `mailto` sent |
+| [arXiv API](https://info.arxiv.org/help/api/tou.html) | preprints (technology, physics, economics) | one request every 3 seconds; metadata CC0, papers under their own licences |
+| [Wikipedia API](https://www.mediawiki.org/wiki/API:Main_page) | background and questions of record | text CC BY-SA 4.0, attributed by page link |
+| [OpenAlex](https://docs.openalex.org/) | backup when the others find little | data CC0; anonymous callers are rate limited |
+
+Only short sentences are quoted, each with its link. The user agent is `spillway/0.1 (https://telegraph-hub.belgiumcentral.cloudapp.azure.com/spillway)`; no name or email is sent. A 429 or 403 from a host is not retried or worked around; the host is left alone for a while.
+
+### Spending-shift records
+
 | Source | Used for | Licence and terms |
 |---|---|---|
 | Medibank and nib results releases | company figures | copyright the company; short quotes with attribution and link |
@@ -76,9 +101,19 @@ Tried and not used: `data.api.abs.gov.au` (503); ABS Retail Trade (ceased after 
 
 ## Cost
 
-One small Node process and a JSON file. It makes no upstream requests while answering.
+One small Node process and a JSON file. Spending-shift and supplied-text answers make no upstream requests; a general question makes about ten keyless ones.
 
 ## Limitations and not verified
+
+General research:
+
+- There is no language model. It selects and quotes sentences; it does not understand them. Direction rules can misread a sentence, and relevance rules can keep a narrow or tangential study or drop a good one.
+- It reads a handful of top search results, not the whole literature, and no full texts. It is not a systematic review and does not assess bias or study quality beyond type.
+- Questions phrased unusually, very broad "what are" questions, and topics outside the sources (current events, products, local facts) get weak or empty answers.
+- English only. Live sources change, so the same question can read differently later.
+- Speed depends on the sources; a slow one costs up to about 13 seconds and may be left out.
+
+Spending-shift records:
 
 - Coverage is two incidents. Adding one means adding quotes to `data/incidents.json` and running `npm run verify`.
 - Records go stale. Woolworths is still unfolding; `checked_on` says when they were last read.
