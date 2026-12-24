@@ -16,8 +16,8 @@ export function createResearch(deps: Deps) {
   const session = createHttpFactory(deps);
   return async function research(question: string) {
     const out = (r: Result) => ({ question, ...r, source_count: r.sources.length });
-    // the node waits 90 seconds, so a reading has to be in well before that
-    const deadline = Date.now() + 80_000;
+    // the whole answer stays within about a minute, well inside the node's 90 seconds
+    const deadline = Date.now() + 60_000;
     const supplied = readSupplied(question);
     if (supplied) {
       const items = deps.model && supplied.items.every((i) => i.length >= 15) ? await modelSynthesis(deps.model, question, suppliedPassages(supplied), [], deadline) : null;
