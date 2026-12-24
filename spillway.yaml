@@ -70,7 +70,7 @@ output_schema:
       type: string
     answer:
       type: string
-      description: The combined finding first, then the sources' claims, strength of evidence and citations.
+      description: A plain answer with its confidence first, then the sources' claims, strength of evidence and citations.
     brief:
       type: string
       description: One plain line. At most 80 characters for a general question.

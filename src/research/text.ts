@@ -65,13 +65,16 @@ export const stem = (w: string): string => {
 
 export const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/** British and American spellings of the same word: diarrhoea, paediatric, tumour, anaemia. */
+const spellings = (w: string) => w.replace(/rrho?e/, "rrho?e").replace(/^pa?ed/, "pa?ed").replace(/a?emi(?=a|c)/, "a?emi").replace(/(?<=(tum|behavi|col|lab|fav|neighb))ou?r/, "ou?r");
+
 /** Matches a phrase at word starts, so "vaccin" finds "vaccination" and "work" does not find "network". */
 export function phrase(p: string): RegExp {
   const parts = words(p).map((word) => {
     const w = word.replace(/'s$/, "").replace(/^children$/, "child");
     if (w.length <= 3) return `${escape(w)}(?:s|es)?\\b`;
     const s = stem(w);
-    return `${escape(s.endsWith("y") ? s.slice(0, -1) : s)}${s.endsWith("y") ? "(?:y|ie)" : ""}[a-z]{0,${s.length < 4 ? 2 : s.length < 5 ? 4 : 6}}\\b`;
+    return `${spellings(escape(s.endsWith("y") ? s.slice(0, -1) : s))}${s.endsWith("y") ? "(?:y|ie)" : ""}[a-z]{0,${s.length < 4 ? 2 : s.length < 5 ? 4 : 6}}\\b`;
   });
   return new RegExp(`\\b${parts.join("[\\s\\-]+(?:of\\s+|the\\s+)?")}`, "i");
 }

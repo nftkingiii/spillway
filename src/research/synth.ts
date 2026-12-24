@@ -20,6 +20,7 @@ export interface Reading {
   claim: string;
   verdict?: Verdict;
   score: number;
+  narrow?: boolean;
 }
 
 export function kindOf(d: Doc): { kind: string; weight: number } {
@@ -97,44 +98,106 @@ export function relevance(d: Doc, q: Query): number {
   return Math.max(0.1, score);
 }
 
-const HEDGE = /\b(further|future|more|additional|larger) ([\w-]+ ){0,4}(research|studies|study|trials|work|evidence|investigations?)\b|\b(is|are) (needed|warranted|required|necessary)\b/i;
-const PURPOSE = /\b(conducted to (examine|investigate|assess|test|determine)|to examine (if|whether)|(review|study) is guided|this ([\w-]+ )?(review|study) (examines|investigates|explores)|aim(s|ed)?|objectives?|purpose|this (study|review|paper|article) (investigat|examin|explor|assess|evaluat|discuss|present|provid|analy[sz]|address|summari[sz]|seek)|we (aimed|sought|investigated|examined|conducted|performed|searched|discuss|review|explore))\b/i;
+const HEDGE = /\b(further|future|more|additional|larger|high(er)?[- ]quality|rigorous) ([\w-]+ ){0,4}(research|studies|study|trials|work|evidence|investigations?)\b|\b(is|are) (needed|warranted|required|necessary)\b/i;
+const PURPOSE = /\b(conducted to (examine|investigate|assess|test|determine)|to (examine|assess|investigate|determine|evaluate) (if|whether|the)|(review|study) is guided|this ([\w-]+ )?(review|study|paper|article) (examines|investigates|explores|will)|aim(s|ed)?|objectives?|purpose|this (study|review|paper|article) (investigat|examin|explor|assess|evaluat|discuss|present|provid|analy[sz]|address|summari[sz]|seek)|we (aimed|sought|investigated|examined|conducted|performed|searched|discuss|review|explore))\b/i;
 const METHOD = /\b(databases?|were searched|pubmed|embase|inclusion criteria|were included|were extracted|random-effects model|registered)\b/i;
-const CUE = /\b(in conclusion|conclusions?|overall|our (findings|results|analysis)|these (findings|results|data)|the (findings|results|evidence) (suggest|show|indicat)|we (conclude|found|find|show)|this (study|review|meta-analysis) (shows|found|suggests|indicates)|evidence (suggests|indicates|shows)|taken together)\b/i;
+const CUE = /\b(in conclusion|conclusions?|overall|our (findings|results|analysis)|these (findings|results|data)|the (findings|results|evidence) (suggest|show|indicat)|we (conclude|found|find|show)|this (study|review|meta-analysis) (shows|found|suggests|indicates)|evidence (suggests|indicates|shows)|taken together|pooled)\b/i;
 /** What others had found before is context, not this source's finding. */
 const PRIOR = /\b(previous|prior|earlier|existing) (randomi[sz]ed [\w ]+|stud(y|ies)|research|reviews?|trials?|meta-analys[ei]s)\b|^keywords?\b/i;
 const EMPTY = /\b(are|is) (discussed|presented|reviewed|described|summari[sz]ed|outlined|highlighted)\b|\bimplications? (of|for) [\w ]+(are|is) /i;
+/** Words that report a result. A sentence without one states no finding, whatever it is about. */
+const RESULT = /\b(found|finds?|show(s|ed|n)?|suggest(s|ed)?|indicat(es|ed)|reveal\w*|demonstrat\w+|conclud\w+|associat(ed|ion)|link(ed)?|correlat\w+|reduc(es|ed|tion)|lower(s|ed)?|increas(es|ed)|decreas(es|ed)|improv(es|ed|ement)|impair\w*|prevent(s|ed|ing)?|effective|efficacious|effects? (on|of)|no (significant |clear )?\w+|did not|does not|higher|risk ratio|odds ratio|hazard ratio|mean difference|than|beneficial|harmful|protective|estimated|projected|will (rise|reach|increase))\b/i;
+const BACKGROUND = /^(background|introduction|context|rationale|aims?|objectives?|purpose|methods?)\b|\b(remains? (unclear|uncertain|unknown|controversial|debated|poorly understood)|has (received|gained|attracted)|is (a|an) (major|growing|common|important|serious|leading)|(has|have) (become|been (proposed|suggested|increasing))|increasingly|little is known|growing (interest|concern|body))\b/i;
+const PLANNED = /\bwill be (conducted|searched|assessed|included|analy[sz]ed|recruited|randomi[sz]ed|performed|extracted|used)\b/i;
+const REFERS = /\b(it|its|consumption|intake|supplementation|intervention|treatment|programme?|polic(y|ies)|these|this|they|exposure|use)\b/i;
+const METHODISH = /\b(method(olog\w+)?|framework|algorithm|novel approach|bibliometric|scoping review|qualitative|perceptions?|attitudes?|awareness|knowledge of)\b/i;
+const PLACE = /\b(China|Chinese|India\w*|Iran\w*|Japan\w*|Korea\w*|Brazil\w*|Ethiopia\w*|Nigeria\w*|Africa\w*|Europe\w*|Asia\w*|Australia\w*|Canada|Canadian|United States|US|USA|UK|England|German\w*|Swed\w+|Norw\w+|Spain|Spanish|Italy|Italian|Turk\w+|Saudi|Pakistan\w*|Bangladesh\w*|Indonesia\w*|Malaysia\w*|Mexic\w+|Baltic|Mediterranean|Arctic|Antarctic)\b/;
+const KINDS = /\b(older|elderly|children|paediatric|pediatric|infants?|neonat\w*|adolescents?|pregnan\w*|women|men|athletes?|students|nurses|veterans|inpatients|hospitali[sz]ed|critically ill|(patients|people|adults|individuals|women|men|children|subjects) (with|undergoing|receiving)|diabetic|cancer survivors|NAFLD|post-?operative)\b/i;
 
-/** The one sentence of an abstract that best states its finding on what was asked. */
-export function claimOf(d: Doc, q: Query): { claim: string; score: number; verdict?: Verdict } | null {
-  const own = d.conclusion ? sentences(d.conclusion) : [];
+/** About a narrower group, place or method than was asked: it may support an answer but not set it. */
+export function narrow(title: string, claim: string, q: Query): boolean {
+  const asked = `${q.topic} ${q.subject.map((c) => c.label).join(" ")} ${q.outcome?.label ?? ""}`;
+  const extra = (re: RegExp, s: string) => {
+    const hit = s.match(re)?.[0];
+    return !!hit && !re.test(asked);
+  };
+  return extra(KINDS, title) || extra(PLACE, title) || (!q.technical && extra(METHODISH, title)) || /\b(in|among) (this |these |the )?(elderly|older|pregnant|critically ill|hospitali[sz]ed)\b|\bin this [\w ]{0,20}(population|subgroup)\b/i.test(claim) && !KINDS.test(asked) || /^(in|among|for) (older|elderly|children|patients|women|men|those|the subgroup)\b|\bsubgroups?\b/i.test(claim);
+}
+
+/** The text with its own abbreviations written out, for matching only: quotes are taken as written. */
+function writeOut(abstract: string): (s: string) => string {
+  const found: [RegExp, string][] = [];
+  for (const m of abstract.matchAll(/((?:[A-Za-z][\w-]*[ -]){1,7})\(([A-Z][A-Za-z0-9-]{1,7}?)s?\)/g)) {
+    const before = m[1]!.trim().split(" ");
+    const short = m[2]!;
+    let at = -1;
+    for (let i = before.length - 1; i >= Math.max(0, before.length - short.length - 2); i--) if (before[i]![0]!.toLowerCase() === short[0]!.toLowerCase()) at = i;
+    if (at >= 0) found.push([new RegExp(`\\b${short}s?\\b`, "g"), before.slice(at).join(" ")]);
+  }
+  return (s) => found.reduce((t, [re, long]) => t.replace(re, long), s);
+}
+
+interface Claim {
+  claim: string;
+  score: number;
+  verdict?: Verdict;
+}
+
+/** The one sentence of an abstract that best states its result on what was asked, and which way it points. */
+export function claimOf(d: Doc, q: Query): Claim | null {
+  if (PLANNED.test(d.abstract)) return null;
   const all = sentences(d.abstract);
-  const pool = own.length ? own : all;
-  let best: { claim: string; score: number; verdict?: Verdict } | null = null;
-  pool.forEach((s, i) => {
-    if (s.length < 40 || s.length > 600 || /\?$/.test(s)) return;
-    const subject = q.subject.filter((c) => matches(c, s)).length;
-    const outcome = q.outcome ? matches(q.outcome, s) : false;
-    if (!subject && !outcome) return;
-    // a conclusion about some other outcome is not used, whatever the rest of the abstract mentions
-    if (q.outcome && !outcome && !matches(q.outcome, d.title)) return;
-    // a sentence about something else's effect on the outcome is not read for direction
-    const refers = subject > 0 || /\b(it|its|consumption|intake|supplementation|intervention|treatment|programme?|polic(y|ies)|these|this)\b/i.test(s);
-    const verdict = refers && !PRIOR.test(s) ? judge(s, q, subject > 0 && !!q.outcome && matches(q.outcome, d.title)) : undefined;
-    let score = Math.min(subject, 2) * 2 + (outcome ? 3 : 0) + (verdict ? 2 : 0) + (own.length ? 3 : 0);
-    if (CUE.test(s)) score += 3;
-    if (q.lens?.test(s)) score += 3;
-    if (!own.length) score += (i / pool.length) * 2;
-    if (HEDGE.test(s)) score -= 4;
-    if (PURPOSE.test(s)) score -= 7;
-    if (METHOD.test(s)) score -= 5;
-    if (EMPTY.test(s)) score -= 5;
-    if (PRIOR.test(s)) score -= 4;
-    if (/^keywords?\b/i.test(s)) return;
-    if (!best || score > best.score) best = { claim: s, score, verdict };
-  });
-  const chosen = best as { claim: string; score: number; verdict?: Verdict } | null;
-  return chosen && chosen.score > 0 ? chosen : null;
+  const own = d.conclusion ? sentences(d.conclusion) : [];
+  // without labelled conclusions, the opening third is background
+  const pool = own.length ? own : all.slice(all.length > 3 ? Math.floor(all.length / 3) : 0);
+  const full = writeOut(d.abstract);
+  const read = (list: string[], conclusions: boolean): (Claim & { i: number })[] =>
+    list.flatMap((s, i) => {
+      if (s.length < 40 || s.length > 600 || /\?$/.test(s) || /^keywords?\b/i.test(s)) return [];
+      const t = full(s);
+      if (PURPOSE.test(s) || METHOD.test(s) || EMPTY.test(s) || PRIOR.test(s) || !RESULT.test(t) || (BACKGROUND.test(s) && !CUE.test(s))) return [];
+      const named = q.subject.filter((c) => matches(c, t)).length;
+      const outcome = q.outcome ? matches(q.outcome, t) : false;
+      // both what acts and what it acts on, in the sentence or in the title
+      if (q.comparison) {
+        if (!named && !(q.outcome && outcome)) return [];
+      } else if (q.outcome) {
+        if (!outcome && !matches(q.outcome, d.title)) return [];
+        if (!named && !(outcome && (REFERS.test(t) || own.length))) return [];
+        if (!outcome && !named) return [];
+      } else if (!named) return [];
+      const implied = named > 0 && !!q.outcome && matches(q.outcome, d.title);
+      const verdict = named > 0 || REFERS.test(t) ? judge(t, q, implied) : undefined;
+      let score = Math.min(named, 2) * 3 + (outcome ? 3 : 0) + (verdict ? 2 : 0) + (conclusions ? 3 : 0) + (i / list.length) * 2;
+      if (CUE.test(s)) score += 3;
+      if (q.lens?.test(s)) score += 3;
+      if (q.comparison && /\b(than|compared|versus|lower|higher|less|more|fewer)\b/i.test(t)) score += 4 + (named > 1 ? 2 : 0);
+      if (q.howMuch && /\d[\d.,]*\s?(%|percent|m\b|cm\b|metres?|meters?|years?\b|fold|\u00b0C|kg|billion|million)/i.test(s)) score += 6;
+      if (q.comparison && /\b(overall|lifetime|life[- ]cycle|total)\b/i.test(t)) score += 3;
+      if (HEDGE.test(s)) score -= 4;
+      // a caveat or advice is not the result
+      if (/\b(may not be (applicable|generali[sz]able)|should be interpreted|limitations?|with caution|advisable|recommended to)\b/i.test(s)) score -= 6;
+      return [{ claim: s, score, verdict, i }];
+    });
+  let found = read(pool, own.length > 0);
+  if (!found.length && own.length) found = read(all.slice(Math.floor(all.length / 3)), false);
+  if (!found.length) return null;
+  const best = found.reduce((a, b) => (b.score > a.score ? b : a));
+  // the source's direction is what its result sentences say together, the quoted one first
+  const ways = found.map((f) => f.verdict).filter((v): v is Verdict => !!v);
+  const verdict = best.verdict ?? ways.find((v) => v !== "mixed") ?? ways[0];
+  return best.score > 0 ? { claim: best.claim, score: best.score, verdict } : null;
+}
+
+/** How much a source counts towards the headline: design, how much it pools, age and breadth. */
+function weigh(d: Doc, kind: string, weight: number, claim: string, q: Query, year: number): { weight: number; narrow: boolean } {
+  const pooled = Number((d.abstract.match(/\b(\d{1,3}) (?:[\w-]+ ){0,3}(?:studies|trials|RCTs|articles|cohorts)\b/i)?.[1] ?? "").replace(/,/g, ""));
+  const people = Number((d.abstract.match(/\b(\d{1,3}(?:[, ]\d{3})+|\d{4,}) (?:[\w-]+ ){0,2}(?:participants|patients|people|adults|children|individuals|subjects|students|workers)\b/i)?.[1] ?? "").replace(/[, ]/g, ""));
+  const size = 1 + Math.min(Math.log10(1 + (pooled || 0)) / 2, 1) + (people > 10_000 ? 0.4 : people > 1_000 ? 0.2 : 0);
+  const age = d.year ? year - d.year : 10;
+  const recent = age <= 6 ? 1 : age <= 12 ? 0.7 : 0.4;
+  const little = narrow(d.title, claim, q);
+  return { weight: weight * size * recent * (little ? 0.2 : 1) * (kind === "preprint" ? 0.4 : 1), narrow: little };
 }
 
 export function read(docs: Doc[], q: Query, year: number): Reading[] {
@@ -144,15 +207,18 @@ export function read(docs: Doc[], q: Query, year: number): Reading[] {
     if (d.via === "Wikipedia") continue;
     const keys = [d.doi, words(d.title).join(" ")].filter((k): k is string => !!k);
     if (keys.some((k) => seen.has(k))) continue;
-    const fit = relevance(d, q);
+    // abbreviations are written out so that a source is not missed for using its own short form
+    const full = writeOut(d.abstract);
+    const fit = relevance({ ...d, abstract: full(d.abstract) }, q);
     if (!fit) continue;
     const claim = claimOf(d, q);
     if (!claim) continue;
     keys.forEach((k) => seen.add(k));
-    const { kind, weight } = kindOf(d);
+    const k = kindOf(d);
+    const w = weigh(d, k.kind, k.weight, claim.claim, q, year);
     const age = d.year ? Math.max(0, year - d.year) : 10;
-    const score = fit * 4 + weight * 1.3 + Math.min(claim.score, 10) * 0.35 + Math.log10(1 + d.cited) - Math.min(age, 20) * (q.latest ? 0.35 : 0.1) - (kind === "preprint" ? 2.5 : 0);
-    out.push({ doc: d, kind, weight, claim: claim.claim, verdict: claim.verdict, score });
+    const score = fit * 4 + w.weight * 1.5 + Math.min(claim.score, 14) * 0.45 + Math.log10(1 + d.cited) - Math.min(age, 20) * (q.latest ? 0.35 : 0.1) - (w.narrow ? 6 : 0);
+    out.push({ doc: d, kind: k.kind, weight: w.weight, narrow: w.narrow, claim: claim.claim, verdict: claim.verdict, score });
   }
   return out.sort((a, b) => b.score - a.score);
 }
@@ -185,7 +251,9 @@ export function background(docs: Doc[], q: Query, max: number): Reading[] {
       if (hit + named === 0 && !opening && !cue) return;
       if (/^(this|these|it|they|he|she|however|but|also|for example)\b/i.test(s) && i > 0) return;
       const asked = (q.lens?.test(s) || (q.weighing && /\b(benefit|advantage|risk|concern|safe|drawback|criticis|support|oppos)\w*/i.test(s)) ? 2.5 : 0) + (/scientific consensus/i.test(s) && (q.weighing || q.lens) ? 10 : 0);
-      const score = hit * 4 + named * 3 + cue + opening + asked - page * 0.8 - Math.min(i, 100) * 0.01;
+      // for a cause, who has argued about it is not an answer
+      const debate = q.why && /\b(debate|book|historians? [A-Z]|historiograph\w+)\b/.test(s) ? 5 : 0;
+      const score = hit * 4 + named * 3 + cue + opening + asked - debate - page * 0.8 - Math.min(i, 100) * 0.01;
       out.push({ doc: d, kind: "reference work", weight: 1, claim: s, verdict: q.subject.some((c) => matches(c, s)) ? judge(s, q, false) : undefined, score });
     });
   });
@@ -218,14 +286,6 @@ const SIZE = /(\b(RR|OR|HR|SMD|MD|WMD|IRR|RD|CI)\b\s*[=:,]?\s*[-\u2212]?\d|(rela
 export const effectSizes = (r: Reading, q: Query): string[] =>
   sentences(r.doc.abstract).filter((s) => s.length <= 340 && hasSize(s) && !METHOD.test(s) && !/^(methods?|background|design|setting|participants)\b|\b(were (randomly )?(assigned|randomi[sz]ed|recruited|enrolled)|participants aged)\b/i.test(s) && (q.outcome ? matches(q.outcome, s) : q.subject.some((c) => matches(c, s))) && !/\b(95 ?% )?(CI|confidence interval)s? (was|were) (calculated|used|estimated)/i.test(s));
 
-const SAYS: Record<Verdict, (o: string) => string> = {
-  favourable: (o) => `a favourable effect or link on ${o} (benefit or lower risk)`,
-  unfavourable: (o) => `an unfavourable effect or link on ${o} (harm or higher risk)`,
-  up: (o) => `higher ${o}`,
-  down: (o) => `lower ${o}`,
-  null: () => "no significant or clear effect",
-  mixed: () => "a mixed, uncertain or dose-dependent picture",
-};
 const SHORT: Record<Verdict, string> = { favourable: "favourable", unfavourable: "unfavourable", up: "increase", down: "decrease", null: "no clear effect", mixed: "mixed" };
 
 const year = (r: Reading) => (r.doc.year ? String(r.doc.year) : "");
@@ -268,132 +328,155 @@ function onTopic(title: string, q: Query): boolean {
   return contentWords(title).every((w) => have.has(stem(w)) || /^(effects?|impacts?|performance|health)$/.test(w));
 }
 
+const GIVES: Record<Verdict, (s: string, o: string, risk: boolean) => string> = {
+  favourable: (s, o, risk) => (risk ? `links ${s} to a lower risk of ${o}` : `links ${s} to a benefit for ${o}`),
+  unfavourable: (s, o, risk) => (risk ? `links ${s} to a higher risk of ${o}` : `links ${s} to harm to ${o}`),
+  up: (s, o) => `links ${s} to higher ${o}`,
+  down: (s, o) => `links ${s} to lower ${o}`,
+  null: (s, o) => `shows no clear effect of ${s} on ${o}`,
+  mixed: (s, o) => `gives a mixed or conditional picture of ${s} and ${o}`,
+};
+
+const question_year = (q: Query): string | null => q.topic.match(/\b(20|21)\d\d\b/)?.[0] ?? q.year;
+
 export function compose(q: Query, docs: Doc[], now: number, searched: string[], failed: string[]): Result {
   const studies = read(docs, q, now);
   const refs = background(docs, q, q.reference ? 4 : 2);
-  const studyLimit = q.reference ? 2 : 5;
-  const top = studies.filter((r) => !q.reference || r.kind !== "preprint").slice(0, studyLimit);
+  const usable = studies.filter((r) => !q.reference || r.kind !== "preprint");
+  // narrow studies are shown only when there is too little else
+  const broad = usable.filter((r) => !r.narrow);
+  const pool = broad.length >= 2 ? broad : usable;
+  const top = pool.slice(0, q.reference ? 2 : 5);
   const wantRefs = q.reference || top.length < 3;
   const rs = q.reference ? [...refs, ...top] : [...top, ...(wantRefs ? refs.slice(0, top.length ? 1 : 3) : [])];
   if (!rs.length) return nothing(q, searched, failed);
 
-  // one number per source, however many sentences come from it
-  const urls = [...new Set(rs.map((r) => r.doc.url))];
-  const no = (r: Reading) => urls.indexOf(r.doc.url) + 1;
-  const outcome = q.outcome?.label ?? "the outcome";
+  const urls: string[] = [];
+  const cited: Reading[] = [];
+  const no = (r: Reading) => {
+    if (!urls.includes(r.doc.url)) {
+      urls.push(r.doc.url);
+      cited.push(r);
+    }
+    return urls.indexOf(r.doc.url) + 1;
+  };
+  const outcome = (q.outcome?.label ?? "the outcome").replace(/\s+(risk|incidence)$/i, "");
   // for a disease or a harm, "higher" and "lower" say more than "harmful" and "beneficial"
   const risk = q.polarity === "bad" && !q.quantity && !/\b(treat|therap|manag|cur)\w*/i.test(q.topic);
-  const itself = /\b(risk|incidence)$/i.test(outcome) ? outcome : `${outcome} or risk of it`;
-  const says = (v: Verdict) => (risk && v === "favourable" ? `lower ${itself}` : risk && v === "unfavourable" ? `higher ${itself}` : SAYS[v](outcome));
+  const who = q.subject.map((c) => c.label).join(" and ");
+  const about = q.outcome ? `${who} and ${outcome}` : q.comparison ? q.subject.map((c) => c.label).join(" versus ") : q.topic;
+  const gives = (v: Verdict) => GIVES[v](who, outcome, risk);
   const short = (v: Verdict) => (risk && v === "favourable" ? "lower risk" : risk && v === "unfavourable" ? "higher risk" : SHORT[v]);
-  const who = !q.outcome && !q.comparison && q.subject.length > 1 ? q.topic.replace(/^(what|how|why)\s+(caused|causes|did|does|do|is|are|was|were)\s+/i, "") : q.subject.map((c) => c.label).join(q.comparison ? " versus " : " and ");
-  const about = q.outcome ? `${who} and ${outcome}` : who;
 
-  const judged = rs.filter((r) => r.verdict);
-  const tally = new Map<Verdict, { n: number[]; w: number }>();
+  // every readable source counts towards the headline, not only those quoted
+  const judged = q.reference || !q.outcome || q.comparison ? [] : pool.filter((r) => r.verdict).slice(0, 14);
+  const tally = new Map<Verdict, { rs: Reading[]; w: number }>();
   for (const r of judged) {
-    const t = tally.get(r.verdict!) ?? { n: [], w: 0 };
-    t.n.push(no(r));
+    const t = tally.get(r.verdict!) ?? { rs: [], w: 0 };
+    t.rs.push(r);
     t.w += r.weight;
     tally.set(r.verdict!, t);
   }
   const ranked = [...tally.entries()].sort((a, b) => b[1].w - a[1].w);
-  const total = ranked.reduce((s, [, t]) => s + t.w, 0);
-  const [first, second] = ranked;
+  const total = ranked.reduce((n, [, t]) => n + t.w, 0);
+  const [first] = ranked;
+  const opposite: Partial<Record<Verdict, Verdict>> = { favourable: "unfavourable", unfavourable: "favourable", up: "down", down: "up" };
   const share = first ? first[1].w / total : 0;
-  const clear = judged.length >= 2 && share >= 0.65;
+  const against = first && opposite[first[0]] ? (tally.get(opposite[first[0]]!)?.w ?? 0) / total : 0;
+  const clear = !!first && judged.length >= 2 && share >= 0.55 && against <= 0.25 && first[1].rs.length * 2 >= judged.length;
+  // one direction and "nothing clear" is a leaning; both directions is a disagreement
+  const directed = ranked.filter(([v]) => v !== "null" && v !== "mixed");
+  const lean = !clear && judged.length >= 2 && directed.length === 1 && directed[0]![1].w / total >= 0.35 && directed[0]![1].w >= (tally.get("null")?.w ?? 0) ? directed[0] : undefined;
+
+  const strong = /meta-analysis|systematic|umbrella|randomised trial/;
+  const pooled = (judged.length ? judged : rs).filter((r) => strong.test(r.kind)).length;
+  const sure = clear && pooled >= 3 && share >= 0.7 ? "high" : (clear && pooled >= 1) || (!first && pooled >= 3) ? "moderate" : "low";
+  const bestOf = (list: Reading[]) => [...list].sort((a, b) => b.score - a.score)[0]!;
 
   const parts: string[] = [];
   let brief: string;
-  // what a reference work states about the two together, which a narrow set of recent papers can miss
+  let led: Reading;
   const settled = !q.reference && q.outcome && !q.comparison ? background(docs, q, 4).find(
-    (r) => onTopic(r.doc.title, q) && q.subject.every((c) => matches(c, r.claim)) && matches({ ...q.outcome!, loose: false }, r.claim) && /\b(caus\w+|rais\w+|increas\w+|lower\w*|reduc\w+|improv\w+|risk|affect\w*|associat\w+|impair\w*|linked)\b/i.test(r.claim),
+    (r) => onTopic(r.doc.title, q) && q.subject.some((c) => matches(c, r.doc.title)) && q.subject.every((c) => matches(c, r.claim)) && matches({ ...q.outcome!, loose: false }, r.claim) && /\b(caus\w+|rais\w+|increas\w+|lower\w*|reduc\w+|improv\w+|risk|affect\w*|associat\w+|impair\w*|linked|prevent\w*)\b/i.test(r.claim) &&
+      /\b(stud(y|ies)|research|evidence|found|shows?|shown|associat\w+|caus\w+|risk|linked|consensus)\b/i.test(r.claim),
   ) : undefined;
-  if (settled && !urls.includes(settled.doc.url)) urls.push(settled.doc.url);
-  const strongestOf = (v?: Verdict) => rs.find((r) => r.verdict === v) ?? rs[0]!;
-  const strongest = strongestOf(first?.[0]);
-  const reports = (ns: number[], v: Verdict) => `${ns.length} ${ns.length === 1 ? "reports" : "report"} ${says(v)} ${list(ns)}`;
-  const rest = ranked.slice(1).map(([v, t]) => reports(t.n, v)).join("; ");
-  let led: Reading | null = first ? strongest : null;
 
-  if (first && clear) {
-    parts.push(
-      `Combined finding: on ${about}, the weight of what was found points to ${says(first[0])}: ${first[1].n.length} of ${count(judged.length, "source")} with a readable conclusion ${first[1].n.length === 1 ? "says" : "say"} so ${list(first[1].n)}${rest ? `, while ${rest}` : ""}. ` +
-        `The strongest of these (${tag(strongest)}) states: ${quote(strongest.claim)} [${no(strongest)}]`,
-    );
-    brief = `${about}: mostly ${short(first[0])} (${first[1].n.length} of ${judged.length} sources)`;
-  } else if (first && second && !tally.has(q.quantity ? "up" : "unfavourable") !== !tally.has(q.quantity ? "down" : "favourable")) {
-    // only one direction is reported; the others found nothing clear
-    const lean = ranked.find(([v]) => v !== "null" && v !== "mixed")!;
-    const flat = ranked.filter(([v]) => v === "null" || v === "mixed");
-    parts.push(
-      `Combined finding: on ${about}, the evidence leans towards ${says(lean[0])} but is not settled: ${reports(lean[1].n, lean[0])}, ${flat.map(([v, t]) => reports(t.n, v)).join(" and ")}, and none read here reports the opposite. ` +
-        `A source for the leaning (${tag(strongestOf(lean[0]))}) states: ${quote(strongestOf(lean[0]).claim)} [${no(strongestOf(lean[0]))}]`,
-    );
-    brief = `${about}: leans ${short(lean[0])}, not settled (${lean[1].n.length} of ${judged.length} sources)`;
-    led = strongestOf(lean[0]);
-  } else if (first && second) {
-    parts.push(
-      `Combined finding: the sources on ${about} do not agree, so no single conclusion is safe. ${ranked.map(([v, t]) => reports(t.n, v)).join("; ")}. ` +
-        `The weightiest source (${tag(strongest)}) states: ${quote(strongest.claim)} [${no(strongest)}]`,
-    );
-    brief = `${about}: sources disagree (${ranked.map(([v, t]) => `${t.n.length} ${short(v)}`).join(", ")})`;
-  } else if (first) {
-    parts.push(
-      `Combined finding: only ${judged.length === 1 ? "one source gives" : `${judged.length} sources give`} a readable direction on ${about}, pointing to ${says(first[0])}; treat this as tentative. It states: ${quote(strongest.claim)} [${no(strongest)}]`,
-    );
-    brief = `${about}: limited evidence, ${short(first[0])}`;
+  // "how much ... by 2100": a reference page's sentence with the figure answers it better than a study of one effect
+  const by = q.howMuch ? question_year(q) : null;
+  const figure = q.howMuch && !q.directional
+    ? docs.filter((d) => d.via === "Wikipedia" && relevance(d, q) > 0).flatMap((d) => sentences(d.abstract).map((claim) => ({ doc: d, kind: "reference work", weight: 1, claim, score: 0 } as Reading)))
+        .find((r) => r.claim.length < 450 && q.subject.every((c) => matches(c, r.claim)) && (!by || r.claim.includes(by)) && /\d(\.\d+)?\s?(to|-|\u2013|and)?\s?[\d.]*\s?(mm|cm|m\b|met(re|er)s?|\u00b0C|%|percent|million|billion|years)/i.test(r.claim))
+    : undefined;
+
+  if (figure) {
+    led = figure;
+    parts.push(`In short, according to Wikipedia: ${quote(figure.claim, 400)} [${no(figure)}]`);
+    brief = figure.claim;
+  } else if (first && (clear || lean)) {
+    const [v, t] = lean ?? first;
+    led = bestOf(t.rs);
+    const yes = q.asked && v === q.asked ? (lean ? "Possibly yes" : sure === "high" ? "Yes" : "Probably yes") : q.asked && v === "null" ? "Probably not" : q.asked && v === opposite[q.asked] ? (lean ? "Possibly the opposite" : "No, rather the opposite") : lean ? "Tentatively" : "On balance";
+    parts.push(`${yes} (${sure} confidence): the evidence found ${gives(v)}${lean ? ", though not every study finds it" : ""}. ${t.rs.length} of ${count(judged.length, "source")} with a readable result ${t.rs.length === 1 ? "says" : "say"} so. The strongest (${tag(led)}) reports: ${quote(led.claim)} [${no(led)}]`);
+    brief = `${yes}: ${about}, ${short(v)} (${sure} confidence)`;
+  } else if (first && ranked.length > 1 && directed.length >= 1) {
+    led = bestOf(judged);
+    parts.push(`It is not settled (low confidence): studies of ${about} disagree. ${ranked.map(([v, t]) => `${t.rs.length} ${t.rs.length === 1 ? "reports" : "report"} ${short(v)}`).join(", ")}. The strongest (${tag(led)}) reports: ${quote(led.claim)} [${no(led)}]`);
+    brief = `Not settled: studies of ${about} disagree`;
   } else {
-    const lead = rs.slice(0, 2);
-    parts.push(
-      `${q.directional && q.outcome ? `Combined finding: the sources found on ${about} do not state a clear direction of effect. The most relevant conclusions are: ` : `Combined finding on ${clip(about, 160)}: `}` +
-        lead.map((r) => `${quote(r.claim)} [${no(r)}]`).join(" Also: "),
-    );
-    brief = lead[0]!.claim;
+    led = q.reference ? rs[0]! : top[0] ?? rs[0]!;
+    // one source with no effect among unread ones is no headline
+    const v = judged.length >= 2 || (first?.[0] !== "null" && judged.some((r) => strong.test(r.kind))) ? first?.[0] : undefined;
+    const intro = q.reference
+      ? "In short"
+      : v === "null" ? `No clear effect found (low confidence): what was found shows no clear effect of ${who} on ${outcome}. The strongest source (${tag(led)}) reports`
+      : v ? `Tentatively (low confidence), from limited evidence: the evidence found ${gives(v)}. The strongest source (${tag(led)}) reports`
+      : q.asked || (q.directional && q.outcome && !q.comparison) ? `No firm yes or no (${sure} confidence). The most direct result found (${tag(led)}) is`
+      : `The clearest finding (${tag(led)}) is`;
+    if (v) led = bestOf(first![1].rs);
+    parts.push(`${intro}: ${quote(led.claim, 340)} [${no(led)}]`);
+    brief = led.claim;
   }
+  if (settled && !q.reference) parts.push(`Wikipedia states: ${quote(settled.claim, 280)} [${no(settled)}]`);
 
-  const used = new Set([led, ...(first ? [] : rs.slice(0, 2))]);
-  const others = rs.filter((r) => !used.has(r));
+  const others = rs.filter((r) => r.doc.url !== led.doc.url || r.claim !== led.claim).filter((r) => r.claim !== settled?.claim);
   if (others.length)
-    parts.push(`${first ? "What each other source says" : "Further findings"}: ${others.map((r) => `[${no(r)}] ${tag(r)}${r.verdict ? ` (${short(r.verdict)})` : ""}: ${quote(r.claim, 240)}`).join(" ")}`);
+    parts.push(`Other findings: ${others.slice(0, 5).map((r) => `[${no(r)}] ${tag(r)}${r.verdict && judged.length ? ` (${short(r.verdict)})` : ""}: ${quote(r.claim, 240)}`).join(" ")}`);
 
-  if (settled && !rs.some((r) => r.claim === settled.claim)) parts.splice(1, 0, `Reference background: ${quote(settled.claim, 280)} [${urls.indexOf(settled.doc.url) + 1}]`);
-  const common = themes(rs, q);
-  if (first && clear) parts.push(`Agreement and disagreement: ${first[1].n.length > 1 ? `${list(first[1].n)} agree` : `${list(first[1].n)} is the main support`}${rest ? `; they differ from the sources where ${rest}` : "; no source read here points the other way"}.${common.length ? ` Recurring points: ${common.join(", ")}.` : ""}`);
-  else if (common.length) parts.push(`Common ground: more than one source raises ${common.join(", ")}.`);
-
-  const kinds = new Map<string, number>();
-  for (const r of rs) {
-    if (kinds.has(r.kind)) continue;
-    kinds.set(r.kind, new Set(rs.filter((x) => x.kind === r.kind).map((x) => x.doc.url)).size);
+  if (ranked.length > 1) parts.push(`Agreement and disagreement: ${ranked.map(([v, t]) => `${t.rs.length} ${short(v)}${t.rs.some((r) => urls.includes(r.doc.url)) ? ` ${list(t.rs.filter((r) => urls.includes(r.doc.url)).map(no))}` : ""}`).join("; ")}.`);
+  else if (first) parts.push("Agreement and disagreement: no source with a readable result points another way.");
+  else {
+    const common = themes(rs, q);
+    if (common.length) parts.push(`Common ground: more than one source raises ${common.join(", ")}.`);
   }
-  const years = rs.map((r) => r.doc.year).filter((y): y is number => !!y);
-  const pooled = rs.filter((r) => /meta-analysis|systematic|umbrella|randomised trial/.test(r.kind)).length;
+
+  const kinds = new Map<string, Set<string>>();
+  for (const r of cited) kinds.set(r.kind, (kinds.get(r.kind) ?? new Set()).add(r.doc.url));
+  const years = cited.map((r) => r.doc.year).filter((y): y is number => !!y);
   const strength = pooled >= 3 ? "relatively strong" : pooled >= 1 ? "moderate" : studies.length >= 2 ? "limited" : "weak";
   const notes = [
-    `Strength of evidence: ${strength}${first && !clear ? " and conflicting" : ""}. Based on ${[...kinds].map(([k, n]) => count(n, k)).join(", ")}${years.length ? `, published ${Math.min(...years) === Math.max(...years) ? Math.min(...years) : `${Math.min(...years)}-${Math.max(...years)}`}` : ""}.`,
+    `Strength of evidence: ${strength}${ranked.length > 1 && !clear ? " and not consistent" : ""}. Based on ${[...kinds].map(([k, n]) => count(n.size, k)).join(", ")}${years.length ? `, published ${Math.min(...years) === Math.max(...years) ? Math.min(...years) : `${Math.min(...years)}-${Math.max(...years)}`}` : ""}.`,
   ];
-  if (rs.some((r) => r.kind === "preprint")) notes.push("Preprints are not peer reviewed.");
+  if (cited.some((r) => r.kind === "preprint")) notes.push("Preprints are not peer reviewed.");
   if (q.health && first && !rs.some((r) => r.kind === "randomised trial")) notes.push("Observational findings show association, not proof of cause.");
   notes.push("This reads selected abstracts and reference pages, not full texts or every study.");
   if (failed.length) notes.push(`Not reached this time: ${failed.join(", ")}.`);
   parts.push(notes.join(" "));
 
   const sizes = rs
-    .filter((r) => r.doc.via !== "Wikipedia")
+    .filter((r) => r.doc.via !== "Wikipedia" && !r.narrow)
     .flatMap((r) => effectSizes(r, q).slice(0, 1).map((s) => ({ s, r })))
-    .filter(({ s, r }) => s !== r.claim)
+    .filter(({ s, r }, i, all) => s !== r.claim && all.findIndex((x) => x.s === s) === i)
     .slice(0, 3);
   if (sizes.length) parts.push(`Effect sizes as reported in the abstracts: ${sizes.map(({ s, r }) => `${quote(s, 340)} [${no(r)}]`).join(" ")}`);
 
-  parts.push(`Sources: ${urls.map((u, i) => cite(rs.find((r) => r.doc.url === u) ?? settled!, i + 1)).join(" ")}`);
-  const confidence = Math.round(Math.min(0.85, 0.25 + pooled * 0.1 + (clear ? 0.2 : 0) + urls.length * 0.02) * 100) / 100;
+  parts.push(`Sources: ${cited.map((r, i) => cite(r, i + 1)).join(" ")}`);
+  const confidence = Math.round(Math.min(0.85, 0.25 + Math.min(pooled, 4) * 0.08 + (clear ? 0.2 : 0) + urls.length * 0.02) * 100) / 100;
   return {
     answer: parts.join("\n\n"),
     brief: clip(brief.replace(/^(first|second|third|finally|moreover|furthermore|however|notably|thus|overall|in conclusion|in addition|additionally),\s*/i, "").replace(/^./, (c) => c.toUpperCase()), 80),
     sources: urls,
     confidence,
     status: "synthesised",
-    reason: `${urls.length} relevant source(s) from ${[...new Set(rs.map((r) => r.doc.via))].join(", ")}`,
+    reason: `${urls.length} relevant source(s) from ${[...new Set(cited.map((r) => r.doc.via))].join(", ")}`,
   };
 }

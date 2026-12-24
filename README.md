@@ -15,9 +15,9 @@ A question goes to the records when it is about a recorded company's lost or gai
 2. Otherwise the question is read for what acts on what ("effect of X on Y", "X vs Y") and each source is searched.
 3. A study is kept only if it is about the subject asked and reaches the outcome asked about. Protocols, corrections, retractions, animal studies (for health questions) and studies of a remedy for the thing asked about are dropped.
 4. From each abstract the conclusion sentence is picked. Its direction (favourable, unfavourable, higher, lower, no clear effect, mixed) is judged by wording rules, and left unread when unsure.
-5. The answer leads with the combined reading, then what each source says (quoted), where they agree and differ, the strength of evidence (study types, years, how many), effect sizes only where an abstract states them, and the citations. `brief` is at most 80 characters.
+5. The answer opens with a plain sentence answering the question and its confidence (or says there is no firm yes or no), quotes the strongest source, then the others, where they agree and differ, the strength of evidence (study types, years, how many), effect sizes only where an abstract states them, and the citations. `brief` is at most 80 characters.
 
-Every well-formed question gets HTTP 200 within about 20 seconds: each request has a timeout and one retry, the whole question has a 16 second budget, and a source that fails is named in the answer. When nothing relevant is found the answer says so. A missing question, or one over 6000 characters, is a 400.
+Every well-formed question gets HTTP 200 within about 30 seconds: each request has a timeout and one retry, the whole question has a 27 second budget, and a source that fails is named in the answer. When nothing relevant is found the answer says so. A missing question, or one over 6000 characters, is a 400.
 
 Telegraph intent: `RESEARCH_SYNTHESIS_GENERAL` (`question` in; `answer`, `source_count`, `sources`, `brief` out). `FINANCIAL_DATA_GENERAL` is scored on market capitalisation and volume; `NEWS_SEARCH_GENERAL` returns coverage, not a reconciled answer.
 
@@ -111,7 +111,7 @@ General research:
 - It reads a handful of top search results, not the whole literature, and no full texts. It is not a systematic review and does not assess bias or study quality beyond type.
 - Questions phrased unusually, very broad "what are" questions, and topics outside the sources (current events, products, local facts) get weak or empty answers.
 - English only. Live sources change, so the same question can read differently later.
-- Speed depends on the sources; a slow one costs up to about 13 seconds and may be left out.
+- Speed depends on the sources; a slow one costs up to about 25 seconds and may be left out.
 
 Spending-shift records:
 

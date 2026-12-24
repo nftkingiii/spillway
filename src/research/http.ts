@@ -49,7 +49,7 @@ export function createHttpFactory(deps: HttpDeps) {
   const busy = new Map<string, Promise<unknown>>();
 
   return function session(): Http {
-    const deadline = Date.now() + (deps.budgetMs ?? 16_000);
+    const deadline = Date.now() + (deps.budgetMs ?? 27_000);
 
     async function text(url: string): Promise<string> {
       const only = new URL(url).host;
@@ -64,7 +64,7 @@ export function createHttpFactory(deps: HttpDeps) {
       });
       busy.set(only, turn.catch(() => {}));
       return new Promise<string>((resolve, reject) => {
-        const timer = setTimeout(() => ((gaveUp = true), reject(new Error(`${only} is busy`))), deps.queueMs ?? 4_000);
+        const timer = setTimeout(() => ((gaveUp = true), reject(new Error(`${only} is busy`))), deps.queueMs ?? 9_000);
         started = () => clearTimeout(timer);
         turn.then(resolve, reject).finally(() => clearTimeout(timer));
       });
@@ -85,7 +85,7 @@ export function createHttpFactory(deps: HttpDeps) {
         try {
           const res = await deps.fetch(url, {
             headers: { "user-agent": USER_AGENT, accept: "application/json, application/xml;q=0.9" },
-            signal: AbortSignal.timeout(Math.max(1, Math.min(deps.requestTimeoutMs ?? 6_500, deadline - Date.now()))),
+            signal: AbortSignal.timeout(Math.max(1, Math.min(deps.requestTimeoutMs ?? 11_000, deadline - Date.now()))),
           });
           if (res.status === 429 || res.status === 403) resting.set(host, Date.now() + Math.min(300, Number(res.headers.get("retry-after")) || 60) * 1000);
           if (!res.ok) throw new HttpStatus(res.status, url);

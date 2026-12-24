@@ -47,9 +47,9 @@ function fake(down: (url: string) => boolean = () => false) {
 
 test("leads with the combined reading, cites each claim and leaves other subjects out", async () => {
   const out = await fake().research("Summarize what the latest studies say about coffee's effect on heart health.");
-  assert.match(out.answer, /^Combined finding: on coffee and heart health/);
-  assert.match(out.answer, /2 report a favourable|2 of 3 sources/);
-  assert.match(out.answer, /no significant or clear effect/);
+  assert.match(out.answer, /^(On balance|Tentatively) \(\w+ confidence\): the evidence found links coffee to a /);
+  assert.match(out.answer, /2 of 3 sources/);
+  assert.match(out.answer, /1 no clear effect \[3\]/);
   assert.match(out.answer, /Strength of evidence/);
   assert.doesNotMatch(out.answer, /cirrhosis|Tea was/);
   assert.equal(out.source_count, 3);

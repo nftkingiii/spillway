@@ -30,6 +30,12 @@ export interface Query {
   /** what a higher figure for the outcome means, and whether to report a direction of change or a judgement */
   polarity: "good" | "bad" | "neutral";
   quantity: boolean;
+  /** the answer a yes would give, when the question asks whether something happens */
+  asked: "favourable" | "unfavourable" | "up" | "down" | null;
+  /** asks for a size: how much, how far */
+  howMuch: boolean;
+  /** a year the question names */
+  year: string | null;
 }
 
 // Other ways the literature words a concept. The first entry is the trigger.
@@ -73,10 +79,10 @@ const SYNONYMS: [RegExp, string[]][] = [
   [/\b(air pollution|particulate)\b/i, ["air pollution", "particulate matter", "PM2.5"]],
 ];
 
-const HEALTH = /\b(health|disease|disorder|cancer|heart|cardio\w*|stroke|diabet\w*|obes\w*|weight|blood|cholesterol|sleep|insomnia|depress\w*|anxiety|mental|cognit\w*|memory|brain|dementia|alzheimer\w*|patients?|drug|medication|therapy|treatment|vaccin\w*|infection|virus|diet\w*|food|nutrition\w*|vitamin|supplement\w*|coffee|caffeine|tea|alcohol|smok\w*|vaping|exercise|physical activity|pregnan\w*|children'?s|mortality|longevity|life expectancy|pain|injur\w*|kidney|liver|gut|microbiome|immun\w*|skin|bone|muscle|creatine|protein|fasting|sugar|salt|meat|aspirin|statins?|ozempic|semaglutide|glp-?1|covid\w*|flu|malaria|asthma|arthritis|migraine|adhd|autism)\b/i;
+const HEALTH = /\b(health|diarrh\w*|nausea|symptoms?|illness\w*|disease|disorder|cancer|heart|cardio\w*|stroke|diabet\w*|obes\w*|weight|blood|cholesterol|sleep|insomnia|depress\w*|anxiety|mental|cognit\w*|memory|brain|dementia|alzheimer\w*|patients?|drug|medication|therapy|treatment|vaccin\w*|infection|virus|diet\w*|food|nutrition\w*|vitamin|supplement\w*|coffee|caffeine|tea|alcohol|smok\w*|vaping|exercise|physical activity|pregnan\w*|children'?s|mortality|longevity|life expectancy|pain|injur\w*|kidney|liver|gut|microbiome|immun\w*|skin|bone|muscle|creatine|protein|fasting|sugar|salt|meat|aspirin|statins?|ozempic|semaglutide|glp-?1|covid\w*|flu|malaria|asthma|arthritis|migraine|adhd|autism)\b/i;
 const TECHNICAL = /\b(AI|artificial intelligence|machine learning|deep learning|neural|language models?|LLMs?|transformer|algorithm\w*|quantum|comput\w+|software|blockchain|crypto\w*|robot\w*|cyber\w*|batter(y|ies)|semiconductor|solar|photovoltaic|fusion|superconduct\w*|physics|astronom\w*|exoplanet|dark (matter|energy)|black hole|mathemat\w*|econom\w*|inflation|finance|5g|6g|chip)\b/i;
 
-const BAD = /\b(disease|disorder|cancer|mortality|death|risk|blood pressure|hypertension|diabetes|obesity|depression|anxiety|stroke|heart attacks?|fractures?|pain|injur\w*|cholesterol|inflammation|unemployment|inflation|emissions?|poverty|crime|infection|insomnia|dementia|stress|burnout|cost|costs|pollution|inequality|turnover)\b/i;
+const BAD = /\b(diarrh\w*|nausea|migraines?|asthma|symptoms?|illness\w*|complications?|relapse|disease|disorder|cancer|mortality|death|risk|blood pressure|hypertension|diabetes|obesity|depression|anxiety|stroke|heart attacks?|fractures?|pain|injur\w*|cholesterol|inflammation|unemployment|inflation|emissions?|poverty|crime|infection|insomnia|dementia|stress|burnout|cost|costs|pollution|inequality|turnover)\b/i;
 const QUANTITY = /\b(supply|output|production|blood pressure|cholesterol|body weight|unemployment|employment|jobs|inflation|emissions?|prices?|wages?|poverty|crime|gdp|growth|turnover|demand|rents?|turnout|temperature)\b/i;
 const GOOD = /\b(weight loss|lose weight|health|quality|performance|cognition|cognitive|memory|productivity|wellbeing|well-being|satisfaction|learning|achievement|growth|employment|jobs|survival|longevity|life expectancy|sleep|function|strength|recovery|wages?|turnout|retention)\b/i;
 
@@ -88,9 +94,25 @@ const clean = (s: string) =>
     .replace(/^[\s,:;-]+|[\s,.?!:;-]+$/g, "")
     .trim();
 
+const WHO_SAYS = "(?:the )?(?:(?:latest|recent|current|available|scientific|published|medical|academic) )*(?:stud(?:y|ies)|research(?:ers)?|evidence|literature|science|scientists|findings|sources|experts|data|reviews|meta-analys[ei]s)";
+const SAY = "(?:say|says|show|shows|shown|suggest|suggests|indicate|indicates|tell us|find|finds|found|conclude|concludes|concluded|report|reports|reveal|reveals|agree|know)";
+// "what have studies found about", "compare what research says on", wherever it sits
+const FRAMING = new RegExp(`\\b(?:what|how much)?\\s*(?:do|does|have|has|did|can|is it that)?\\s*(?:we )?${WHO_SAYS} (?:(?:do|does|have|has) )?${SAY}(?: (?:us )?(?:about|on|regarding|concerning))?(?: whether| that)?\\b|\\bwhat (?:is|are) (?:the )?${WHO_SAYS} (?:on|about|regarding|for)\\b|\\b(?:conclude|concluded|known|found) about\\b`, "gi");
+
+/** Takes off instruction words that sit inside the sentence, keeping a leading "compare". */
+function unframe(question: string): string {
+  const compare = /^\s*(please |can you |could you )?(compare|contrast)\b/i.test(question);
+  let t = question.replace(FRAMING, " ").replace(/\s+/g, " ").trim();
+  if (t === question.trim()) return t;
+  t = t.replace(/^[\s,:]*(?:(?:please|can you|could you|summari[sz]e|synthesi[sz]e|review|explain|compare|contrast|and|about|on|whether)\b[\s,:]*)+/i, "");
+  return compare ? `compare ${t}` : t;
+}
+
 /** Takes off "Summarize what the latest studies say about" and the like, leaving the thing asked about. */
 export function topicOf(question: string): string {
-  let t = question.replace(/\s+/g, " ").trim().replace(/^evidence map\s*:\s*/i, "");
+  let t = unframe(question.replace(/\s+/g, " ").trim().replace(/^evidence map\s*:\s*/i, ""));
+  // "electric and petrol cars' emissions": two kinds of one thing, and what is asked of them
+  t = t.replace(/^(?:compare|contrast)\s+(?:the )?([\w-]+) (?:and|versus|vs\.?|or) ([\w-]+) (cars?|vehicles?|diets?|milks?|bags?|power|energy|engines?|training|exercise)(?:'s?|\u2019s?)? (.+)$/i, "compare $1 $3 and $2 $3 for $4");
   // "Can you pull together what research shows about whether X": the request ends where the subject starts
   t = t.replace(/^(?=(please|can|could|would|i |i'm|help)\b).*?\b(research|evidence|studies|literature|science)( \w+){0,2}? (about|on|whether|regarding|that)( whether)?\s+/i, "");
   t = t.replace(/^\s*how effective (is|are) (.+?) (at|in|for) /i, "effectiveness of $2 at ");
@@ -104,6 +126,8 @@ export function topicOf(question: string): string {
   t = t.replace(/^\s*(what (is|are) )?(the )?(latest |recent |current |newest |biggest |main )*(advances?|developments?|progress|breakthroughs?|trends?|innovations?)( been made)? (in|on|for)\b/i, "");
   t = t.replace(/\b,? (according to|based on|in light of) (the )?(latest |recent |current |available |scientific |published )*(stud(y|ies)|research|evidence|literature|science|sources)\b/gi, "");
   t = t.replace(/\b(across|from|using|drawing on) (multiple|several|various|different) (sources|studies)\b/gi, "");
+  // "how much will sea level rise by 2100" is about sea level rise
+  t = t.replace(/^\s*how (?:much|far|fast|high) (?:will|is|are|does|do|has|have|could|might) (?:the )?(.+?) (rise|increase|grow|fall|warm|decline|drop)\w*\b.*$/i, "$1 $2");
   t = t.replace(/^\s*why did (?:the )?(.+?) (go(?:ne)? extinct|die[d]? out)\b/i, "extinction of $1");
   t = t.replace(/^\s*why did (?:the )?(.+?) (fall|collapse|fail)\b/i, "$2 of $1");
   t = t.replace(/^\s*(why|how|what|when) (is|are|was|were|did|do|does)\b/i, (all) => (/^\s*how (do|does)/i.test(all) ? all : ""));
@@ -122,14 +146,16 @@ function concept(raw: string, broad = false): Concept | null {
   const hit = SYNONYMS.find(([re]) => re.test(label));
   // single letters count ("vitamin D"), and "supplementation" is said too many ways to insist on
   const bare = words(label).filter((w) => !/^(a|an|the|of|on|in|for|their|its|and|to|with)$/.test(w));
-  const own = bare.length > 1 && bare.some((w) => !/^supplement/.test(w)) ? bare.filter((w) => !/^supplement/.test(w)) : bare;
+  const solid = bare.length > 1 ? bare.filter((w, i) => !(i === bare.length - 1 && /^(function|functions|quality|performance|outcomes?|levels?|prevention|risks?|rates?)$/.test(w))) : bare;
+  const own0 = solid;
+  const own = own0.length > 1 && own0.some((w) => !/^supplement/.test(w)) ? own0.filter((w) => !/^supplement/.test(w)) : own0;
   if (!hit && !own.length) return null;
   const narrowed = hit ? contentWords(label.replace(hit[0], " ")) : [];
   if (hit && (!narrowed.length || (broad && narrowed.every((w) => GENERIC.test(w))))) return { label, terms: hit[1] };
   return { label, terms: [own.length > 5 ? own.slice(0, 4).join(" ") : own.join(" ")] };
 }
 
-const VERB = "(?:affect|impact|influence|cause|reduce|increase|improve|prevent|lower|raise|help with|help|hurt|harm|boost|worsen|protect against|lead to|contribute to|change|decrease|kill|create|destroy)(?:s|d)?";
+const VERB = "(?:affect|impact|influence|cause|impair|damage|weaken|disrupt|delay|enhance|reduce|increase|improve|prevent|lower|raise|help with|help|hurt|harm|boost|worsen|protect against|lead to|contribute to|change|decrease|kill|create|destroy)(?:s|d)?";
 
 const ASPECT: Record<string, string> = { cheaper: "cost", costlier: "cost", "more expensive": "cost", "more affordable": "cost", safer: "safety", cleaner: "emissions", greener: "emissions", faster: "speed", healthier: "health", "more efficient": "efficiency", "more effective": "effectiveness", "more reliable": "reliability" };
 
@@ -205,7 +231,7 @@ export function readQuestion(question: string): Query {
   const topic = topicOf(ask.slice(0, 300));
   const parts = split(comparative(topic));
   let subject = parts.subject.map((s) => concept(s.replace(/^(the )?history of (the )?/i, ""))).filter((c): c is Concept => c !== null);
-  let outcome = parts.outcome ? concept(parts.outcome.replace(/\s+(risk|rates?|incidence)$/i, "").replace(/^(the )?(risk|incidence|rates?|levels?) of /i, "").replace(/^(treating|preventing|managing|improving|reducing|the treatment of|the prevention of) /i, "").replace(/^(the |your |a person's |human |our |global |overall )/i, ""), true) : null;
+  let outcome = parts.outcome ? concept(parts.outcome.replace(/\s+(risk|rates?|incidence)$/i, "").replace(/^(the )?(risk|incidence|rates?|levels?) of /i, "").replace(/^(reduc\w+|increas\w+|lower\w*|improv\w+|rais\w+|prevent\w*|caus\w+) (?=\w)/i, "").replace(/^(treating|preventing|managing|improving|reducing|the treatment of|the prevention of) /i, "").replace(/^(the |your |a person's |human |our |global |overall )/i, ""), true) : null;
   if (!subject.length) subject = [{ label: topic, terms: contentWords(topic).length ? contentWords(topic).slice(0, 4) : words(topic).slice(0, 4) }];
   // an unsplit topic made of many words is searched as separate words, any most of which may match
   if (!parts.outcome && !parts.comparison && subject.length === 1) {
@@ -218,8 +244,10 @@ export function readQuestion(question: string): Query {
       if (aim && known.length === 1 && !outcome) {
         const others = contentWords(subject[0]!.label.replace(aim[0], " "));
         if (others.length && others.length <= 3) {
-          outcome = { label: subject[0]!.label.match(aim[0])![0], terms: aim[1], loose: true };
-          subject = [{ label: others.join(" "), terms: [others.join(" ")] }];
+          const kindOfIt = subject[0]!.label.match(new RegExp(`\\b(lung|breast|cervical|colorectal|colon|prostate|skin|liver|gastric|bladder|pancreatic|ovarian) ${aim[0].source}`, "i"))?.[0];
+          outcome = kindOfIt ? { label: kindOfIt, terms: [kindOfIt], loose: true } : { label: subject[0]!.label.match(aim[0])![0], terms: aim[1], loose: true };
+          const acting = kindOfIt ? others.filter((w) => !kindOfIt.toLowerCase().includes(w)) : others;
+          subject = [{ label: acting.join(" "), terms: [acting.join(" ")], loose: true }];
         }
       }
       if (subject.length === 1 && !(outcome && aim)) {
@@ -254,7 +282,22 @@ export function readQuestion(question: string): Query {
   // "coffee and heart health" asks which way it goes even without a verb
   const directional = (!parts.comparison && !!outcome && HEALTH.test(flat)) || !/^\s*why\b/i.test(ask) && /\b(effects?|affects?|impacts?|influences?|causes?|reduc\w+|increas\w+|improv\w+|prevent\w*|lower\w*|raises?|help\w*|harm\w*|benefi\w+|good for|bad for|safe\w*|link(s|ed)?|association|associated|relationship|risk)\b/i.test(ask) && !/^\s*(what (causes|caused)|why)\b/i.test(ask);
   const latest = /\b(latest|recent|newest|current|state of the art|advances?|breakthroughs?|this year|20[23]\d)\b/i.test(flat);
+  const verb = ask.match(/\b(reduc\w*|lower\w*|cut(s)?|decreas\w*|prevent\w*|protect\w*|improv\w*|help\w*|boost\w*|benefi\w+|good for|effective|increas\w*|rais\w*|caus\w*|harm\w*|hurt\w*|worsen\w*|damag\w*|impair\w*|bad for|kill\w*)\b/i)?.[0].toLowerCase();
+  const bad = BAD.test(about) && !/\b(health|loss)\b/i.test(about);
+  const counted = QUANTITY.test(about) || (!!outcome && !BAD.test(about) && !GOOD.test(about) && !HEALTH.test(about));
+  let asked: Query["asked"] = null;
+  if (verb && outcome && /^\W*(do|does|is|are|can|will|would|could|has|have|did)\b/i.test(ask.trim().replace(FRAMING, ""))) {
+    const downward = /^(reduc|lower|cut|decreas|prevent|protect)/.test(verb);
+    const upward = /^(increas|rais|caus)/.test(verb);
+    if (counted) asked = downward ? "down" : upward || /^(boost|improv)/.test(verb) ? "up" : null;
+    else if (downward) asked = bad ? "favourable" : "unfavourable";
+    else if (upward) asked = bad ? "unfavourable" : "favourable";
+    else asked = /^(harm|hurt|worsen|damag|impair|bad|kill)/.test(verb) ? "unfavourable" : "favourable";
+  }
   return {
+    asked,
+    howMuch: /\bhow (much|many|far|fast|high|big|large)\b|\bby (the year )?(20|21)\d\d\b/i.test(flat),
+    year: flat.match(/\bby (?:the year )?((?:20|21)\d\d)\b/i)?.[1] ?? null,
     topic,
     subject,
     outcome,

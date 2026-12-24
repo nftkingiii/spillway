@@ -6,6 +6,9 @@ export type Verdict = "favourable" | "unfavourable" | "up" | "down" | "null" | "
 
 const MIXED = /\b(effects? (may )?(vary|varies|differs?)|varies (with|by|according)|context[- ](in)?dependent|not yet (support|clear|settled|conclusive)|mixed\b|ambiguous|inconclusive|conflicting|mixed (results|evidence|findings|effects)|inconsistent|unclear|controvers\w+|insufficient (evidence|data)|remains? (uncertain|unknown|to be)|equivocal|[ju][- ]shaped|double[- ]edged|both positive and negative|both benefits and|depends? (up)?on)\b/i;
 const NULL = [
+  /\b(no|not) (statistically )?significant(ly)?\b/gi,
+  /\bneither\b[^.]{0,120}\bnor\b/gi,
+  /\blittle (to no|or no) [\w-]+/gi,
   /\bno ([\w-]+ ){0,4}?(association|effect|difference|evidence|relationship|impact|benefit|link|increase|reduction|change|improvement|correlation)s?\b/gi,
   /\b(unrelated to|(do|does|did) not (\w+ )?(cause|support)|not (causally )?(a )?cause)\b/gi,
   /\b(not|nor) (statistically )?(significantly )?((be|been) )?(associated|related|linked|correlated|affected|reduced|increased|improved|changed|altered)\b/gi,
@@ -35,6 +38,9 @@ const BAD_SIGN = [
   /\b(threaten\w*|undermin\w*|endanger\w*|jeopardi[sz]\w*|exacerbat\w*)\b/i,
   /\b(detrimental|harmful|deleterious|adverse(ly)? (effect|impact|affect|influence)\w*|negative(ly)? (effect|impact|influence|affect)\w*|worsen\w*|impairs?|impaired|impairing)\b/i,
 ];
+const WORSE = /\b(poorer|worse|shorter|disrupt\w*|delay\w*|insufficient|inadequate|declin\w*|impair\w*|suppress\w*|weaken\w*)\b/i;
+const BETTER = /\b(better|longer|strengthen\w*)\b/i;
+const PREVENTS = /\b(prevent(s|ed|ing)?|preventive (effects?|role)|(effective|beneficial) (for|in|to) (the )?prevent\w*|protects? against|protective)\b/i;
 const UP = /\b(increas|rais|elevat|boost|higher|greater|rose|rise|grow|gain|improv|enhanc)\w*|\bpositive(ly)? (associat|correlat|relat)\w*/i;
 const DOWN = /\b(reduc|lower|decreas|declin|drop|fell|fall|attenuat|fewer|loss|losses|shrink|diminish|alleviat|mitigat)\w*|\binverse(ly)?\b|\bnegative(ly)? (associat|correlat|relat)\w*/i;
 
@@ -102,6 +108,11 @@ function judgeClause(clause: string, q: Query, outcome: Concept): Verdict | unde
   }
   // losing weight is the aim, so a fall in any weight measure is the good direction
   if (/weight|obes/i.test(outcome.label) && hit && /\b(weight loss|reduc\w*|decreas\w*|lower\w*|los[ts]\w*)\b/i.test(hit.window)) return "favourable";
+  if (q.polarity === "good" && hit) {
+    const worse = WORSE.test(hit.window), better = BETTER.test(hit.window);
+    if (worse !== better) return worse ? "unfavourable" : "favourable";
+  }
+  if (q.polarity === "bad" && hit && PREVENTS.test(clause)) return "favourable";
   let good = GOOD_SIGN.some((re) => re.test(clause));
   let bad = BAD_SIGN.some((re) => re.test(clause));
   // tied to a disease and not said to protect against it: more of it
