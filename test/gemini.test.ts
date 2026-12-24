@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createModel, quoted, supported, type ModelOptions, type Passage } from "../src/gemini.ts";
 import { createResearch } from "../src/research/index.ts";
+import { uncounted } from "../src/research/reader.ts";
 
 const passages: Passage[] = [{ url: "https://example.org/a", title: "Ada", text: "The deal was called off on 7 February 2022 after 2 reviews." }];
 const good = { settled: true, answer: "It was called off in February 2022.", quotes: [{ passage: 1, quote: "The deal was called off on 7 February 2022" }] };
@@ -44,12 +45,22 @@ test("without a key nothing is called", async () => {
 test("an invented quote, figure or date is dropped", async () => {
   for (const bad of [
     { ...good, quotes: [{ passage: 1, quote: "The deal was completed with great success" }] },
-    { ...good, quotes: [{ passage: 2, quote: good.quotes[0]!.quote }] },
     { ...good, quotes: [] },
     { ...good, answer: "It was called off after 5 reviews." },
     { ...good, answer: "It was called off on 9 February 2022." },
   ])
     assert.equal(await fake(() => reply(bad)).ask(), null);
+});
+
+test("a real quote under the wrong number is renumbered; shortened and spelled-out text passes", async () => {
+  const moved = await fake(() => reply({ ...good, quotes: [{ passage: 2, quote: good.quotes[0]!.quote }] })).ask();
+  assert.equal(moved?.quotes[0]!.passage, 1);
+  assert.ok(quoted("The deal was called off ... after 2 reviews", passages[0]!.text));
+  assert.ok(!quoted("after 2 reviews ... The deal was called off", passages[0]!.text), "out of order");
+  assert.ok(!quoted("The deal was never called off", passages[0]!.text));
+  assert.ok(!quoted("fell by 85 percent overall", "fell by 0.85 percent overall"));
+  assert.ok(supported("2 arms and 21 sites [1], see passage 3.", "two arms at twenty-one sites"));
+  assert.ok(!supported("3 arms", "two arms"));
 });
 
 test("a full, broken or slow model passes the question to the next, two calls at most", async () => {
@@ -153,4 +164,14 @@ test("supplied items are read as passages", async () => {
   const q = "Synthesise these findings:\n1. Sales rose sharply after the price cut.\n2. Sales were unchanged in the second region.";
   const out = await createResearch({ fetch: sources, model: fake(() => reply({ ...synthesis, answer: "One item reports a rise and one no change [1][2].", agree: "", differ: "", quotes: [{ passage: 1, quote: "Sales rose sharply after the price cut." }] })).model })(q);
   assert.deepEqual(out.sources, ["supplied item 1", "supplied item 2"]);
+});
+
+test("a count of sources the model made up is taken out; one a passage states stays", async () => {
+  const sources = [{ text: "A review of 19 trials found a lower risk." }];
+  assert.equal(uncounted("Fourteen passages or studies address the topic.", sources), "Several sources address the topic.");
+  assert.equal(uncounted("It holds. 4 of the 6 studies agree.", sources), "It holds. Several studies agree.");
+  assert.equal(uncounted("One review covers 19 trials.", sources), "One review covers 19 trials.");
+  const out = await research({ ...synthesis, agree: "Fourteen studies agree [1]." });
+  assert.match(out.answer, /Where the sources agree: Several studies agree \[1\]/);
+  assert.match(out.answer, /Sources cited: 1\./);
 });

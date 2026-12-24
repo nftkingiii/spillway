@@ -23,7 +23,7 @@ Telegraph intent: `RESEARCH_SYNTHESIS_GENERAL` (`question` in; `answer`, `source
 
 ## Model reader (optional)
 
-With `GEMINI_API_KEY` set, a general question's retrieved abstracts, reference pages or supplied items are put to Gemini, which writes the overall reading, where the sources agree and differ, how strong the evidence is, and cites them. Spending-shift answers never use it. Every quote must appear in its passage, and every number and date in the answer must appear in the passages or the question; otherwise the reply is dropped and the rules answer is returned. The same happens with no key, a rate limit or an error. Passages are sent as data, with an instruction to ignore anything in them that asks for action.
+With `GEMINI_API_KEY` set, a general question's retrieved abstracts, reference pages or supplied items are put to Gemini, which writes the overall reading, where the sources agree and differ, how strong the evidence is, and cites them. Counts of sources are taken out of the model's text; the number cited is computed in code. Spending-shift answers never use it. Every quote must appear in its passage, and every number and date in the answer must appear in the passages or the question; otherwise the reply is dropped and the rules answer is returned. The same happens with no key, a rate limit or an error. Passages are sent as data, with an instruction to ignore anything in them that asks for action.
 
 | Variable | Meaning |
 | --- | --- |
@@ -31,7 +31,7 @@ With `GEMINI_API_KEY` set, a general question's retrieved abstracts, reference p
 | `GEMINI_MODELS` | comma-separated, tried in order; default `gemini-3.5-flash-lite,gemini-3.1-flash-lite` |
 | `GEMINI_PER_MINUTE` | calls a minute from this process, default 10, never more than 11 |
 
-Temperature 0, JSON output with a schema, 20 s per call, two calls at a time, cache by question and passages. One call a question, two at most: on 429, 404, 5xx or a timeout the next model is asked (with one model, the same again after a wait), and then the rules answer stands.
+Temperature 0, JSON output with a schema, 12 s per call, at most 8 s waiting for a turn, two calls at a time, cache by question and passages. One call a question, two at most: on 429, 404, 5xx or a timeout the next model is asked (with one model, the same again after a wait), and then the rules answer stands.
 
 **Terms and cost** (Gemini API Additional Terms, read December 2026): on the unpaid tier Google may use submitted text to improve its products and human reviewers may read it; the paid tier does not. Users must be 18 or over, use is for business or professional purposes, and serving users in the EEA, Switzerland or the UK requires the paid tier. The free limit measured on the server is 15 requests a minute per model for the whole project, shared by every service using the key; the daily limit is unknown.
 
