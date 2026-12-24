@@ -1,3 +1,4 @@
+import { createModel } from "./gemini.ts";
 import { createResearch, type Research } from "./research/index.ts";
 import { isSpendingShift } from "./route.ts";
 import { shift, type Data } from "./shift.ts";
@@ -8,7 +9,7 @@ const day = (v: string | null | undefined) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v
 
 const MAX_QUESTION = 6000;
 
-export function createApp(data: Data, now: () => Date = () => new Date(), research: Research = createResearch({ fetch, now })) {
+export function createApp(data: Data, now: () => Date = () => new Date(), research: Research = createResearch({ fetch, now, model: createModel() })) {
   return async function handle(path: string, query: URLSearchParams): Promise<Reply> {
     if (path === "/incidents") {
       return {

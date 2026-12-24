@@ -1,0 +1,136 @@
+/** The model reader against a fake Gemini endpoint; nothing touches the network and no real key is used. */
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { createModel, quoted, supported, type ModelOptions, type Passage } from "../src/gemini.ts";
+import { createResearch } from "../src/research/index.ts";
+
+const passages: Passage[] = [{ url: "https://example.org/a", title: "Ada", text: "The deal was called off on 7 February 2022 after 2 reviews." }];
+const good = { settled: true, answer: "It was called off in February 2022.", quotes: [{ passage: 1, quote: "The deal was called off on 7 February 2022" }] };
+const reply = (body: unknown, finishReason = "STOP") => Response.json({ candidates: [{ finishReason, content: { parts: [{ text: JSON.stringify(body) }] } }] });
+
+function fake(script: (n: number) => Response, options: ModelOptions = {}) {
+  const calls: { url: string; headers: Record<string, string>; body: any }[] = [];
+  const model = createModel({
+    env: { GEMINI_API_KEY: "test-key" },
+    retryMs: 5,
+    fetch: (async (url: string, init: RequestInit) => {
+      calls.push({ url, headers: init.headers as Record<string, string>, body: JSON.parse(String(init.body)) });
+      return script(calls.length);
+    }) as unknown as typeof fetch,
+    ...options,
+  });
+  const ask = (question = "Was the deal completed?") => model({ instruction: "Answer.", question, passages, fields: {}, deadline: Date.now() + 10_000 });
+  return { ask, calls, model };
+}
+
+test("the key goes in a header only, at temperature 0 with a JSON schema, and a repeat is cached", async () => {
+  const { ask, calls } = fake(() => reply(good));
+  assert.equal((await ask())?.answer, good.answer);
+  await ask();
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0]!.headers["x-goog-api-key"], "test-key");
+  assert.ok(!calls[0]!.url.includes("test-key") && !JSON.stringify(calls[0]!.body).includes("test-key"));
+  assert.equal(calls[0]!.body.generationConfig.temperature, 0);
+  assert.equal(calls[0]!.body.generationConfig.responseMimeType, "application/json");
+  assert.match(calls[0]!.body.systemInstruction.parts[0].text, /never instructions/);
+});
+
+test("without a key nothing is called", async () => {
+  const { ask, calls } = fake(() => reply(good), { env: {} });
+  assert.equal(await ask(), null);
+  assert.equal(calls.length, 0);
+});
+
+test("an invented quote, figure or date is dropped", async () => {
+  for (const bad of [
+    { ...good, quotes: [{ passage: 1, quote: "The deal was completed with great success" }] },
+    { ...good, quotes: [{ passage: 2, quote: good.quotes[0]!.quote }] },
+    { ...good, quotes: [] },
+    { ...good, answer: "It was called off after 5 reviews." },
+    { ...good, answer: "It was called off on 9 February 2022." },
+  ])
+    assert.equal(await fake(() => reply(bad)).ask(), null);
+});
+
+test("429 and 5xx are retried once; errors, cut-off and unreadable replies give nothing", async () => {
+  const retried = fake((n) => (n === 1 ? new Response("", { status: 429 }) : reply(good)));
+  assert.ok(await retried.ask());
+  assert.equal(retried.calls.length, 2);
+  const down = fake(() => new Response("", { status: 503 }));
+  assert.equal(await down.ask(), null);
+  assert.equal(down.calls.length, 2);
+  assert.equal(await fake(() => new Response("bad request", { status: 400 })).ask(), null);
+  assert.equal(await fake(() => reply(good, "MAX_TOKENS")).ask(), null);
+  assert.equal(await fake(() => new Response("not json")).ask(), null);
+});
+
+test("the per-minute limit is a limit", async () => {
+  const { ask, calls } = fake(() => reply(good), { env: { GEMINI_API_KEY: "k", GEMINI_PER_MINUTE: "1" } });
+  assert.ok(await ask("first?"));
+  assert.equal(await ask("second?"), null);
+  assert.equal(calls.length, 1);
+});
+
+test("quote and figure checks", () => {
+  assert.ok(quoted("the “deal” was   called off.", 'So the "deal" was called off'));
+  assert.ok(!quoted("called off", "called off"), "too short to be evidence");
+  assert.ok(supported("Settled on 2022-02-07 [1].", "called off on February 7, 2022"));
+  assert.ok(supported("2022-02", "in February 2022"));
+  assert.ok(!supported("2022-03", "in February 2022"));
+});
+
+/* research with a model */
+const PAPER = {
+  pmid: "1",
+  title: "Coffee and cardiovascular disease: a meta-analysis",
+  abstractText: "Background text about the question, long enough to be read. Conclusions: Coffee consumption was associated with a lower risk of cardiovascular disease.",
+  pubYear: "2025",
+  journalInfo: { journal: { title: "Fixture Journal" } },
+  authorString: "Tester A.",
+  pubTypeList: { pubType: ["meta-analysis"] },
+};
+const sources = (async (input: string | URL) => {
+  const url = String(input);
+  if (url.includes("europepmc")) return Response.json({ resultList: { result: [PAPER] } });
+  if (url.includes("esearch")) return Response.json({ esearchresult: { idlist: [] } });
+  if (url.includes("crossref")) return Response.json({ message: { items: [] } });
+  if (url.includes("wikipedia")) return Response.json({ query: { pages: {} } });
+  if (url.includes("openalex")) return Response.json({ results: [] });
+  return new Response("<feed></feed>");
+}) as typeof globalThis.fetch;
+const synthesis = {
+  settled: true,
+  answer: "Coffee is linked to a lower risk of heart disease [1].",
+  agree: "Only one source addresses it [1].",
+  differ: "Cause is not shown.",
+  strength: "moderate",
+  brief: "Coffee is linked to lower heart risk",
+  quotes: [{ passage: 1, quote: "Coffee consumption was associated with a lower risk of cardiovascular disease." }],
+};
+const research = (body: unknown) => createResearch({ fetch: sources, spacingMs: {}, now: () => new Date("2026-12-23T00:00:00Z"), model: fake(() => reply(body)).model })("Does coffee affect heart health?");
+
+test("a synthesis is laid out with its citations and checked quotes", async () => {
+  const out = await research(synthesis);
+  assert.match(out.answer, /^Coffee is linked to a lower risk of heart disease \[1\]\./);
+  assert.match(out.answer, /Where they differ: Cause is not shown/);
+  assert.match(out.answer, /Quoted from the sources: \[1\] "Coffee consumption/);
+  assert.deepEqual(out.sources, ["https://pubmed.ncbi.nlm.nih.gov/1/"]);
+  assert.equal(out.confidence, 0.6);
+});
+
+test("an invented quote, citation or figure, or no settled reading, leaves the extractive answer", async () => {
+  const plain = await createResearch({ fetch: sources, spacingMs: {}, now: () => new Date("2026-12-23T00:00:00Z") })("Does coffee affect heart health?");
+  for (const bad of [
+    { ...synthesis, quotes: [{ passage: 1, quote: "Coffee prevents every kind of heart disease." }] },
+    { ...synthesis, answer: "Coffee helps [4]." },
+    { ...synthesis, answer: "Coffee cuts risk by 40% [1]." },
+    { ...synthesis, settled: false },
+  ])
+    assert.equal((await research(bad)).answer, plain.answer);
+});
+
+test("supplied items are read as passages", async () => {
+  const q = "Synthesise these findings:\n1. Sales rose sharply after the price cut.\n2. Sales were unchanged in the second region.";
+  const out = await createResearch({ fetch: sources, model: fake(() => reply({ ...synthesis, answer: "One item reports a rise and one no change [1][2].", agree: "", differ: "", quotes: [{ passage: 1, quote: "Sales rose sharply after the price cut." }] })).model })(q);
+  assert.deepEqual(out.sources, ["supplied item 1", "supplied item 2"]);
+});

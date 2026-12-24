@@ -1,6 +1,6 @@
 # Spillway
 
-Spillway combines what several sources say about a question into one cited answer. Its speciality is one question in particular: after a company's cyber incident, where does the customer spending go? Spillway answers only from published sources: the affected business's own sales effect, competitors that a source names, before and after figures, and company statements, each with a verbatim quote, link and date. **Confirmed**, **estimated** and **unknown** are kept apart, and `as_of` hides anything published later. No model, no API keys, no paid services.
+Spillway combines what several sources say about a question into one cited answer. Its speciality is one question in particular: after a company's cyber incident, where does the customer spending go? Spillway answers only from published sources: the affected business's own sales effect, competitors that a source names, before and after figures, and company statements, each with a verbatim quote, link and date. **Confirmed**, **estimated** and **unknown** are kept apart, and `as_of` hides anything published later. It runs on rules with no keys; an optional Google Gemini reader can write general syntheses (free tier, or paid).
 
 Two routes sit behind `/research`:
 
@@ -20,6 +20,20 @@ A question goes to the records when it is about a recorded company's lost or gai
 Every well-formed question gets HTTP 200 within about 30 seconds: each request has a timeout and one retry, the whole question has a 27 second budget, and a source that fails is named in the answer. When nothing relevant is found the answer says so. A missing question, or one over 6000 characters, is a 400.
 
 Telegraph intent: `RESEARCH_SYNTHESIS_GENERAL` (`question` in; `answer`, `source_count`, `sources`, `brief` out). `FINANCIAL_DATA_GENERAL` is scored on market capitalisation and volume; `NEWS_SEARCH_GENERAL` returns coverage, not a reconciled answer.
+
+## Model reader (optional)
+
+With `GEMINI_API_KEY` set, a general question's retrieved abstracts, reference pages or supplied items are put to Gemini, which writes the overall reading, where the sources agree and differ, how strong the evidence is, and cites them. Spending-shift answers never use it. Every quote must appear in its passage, and every number and date in the answer must appear in the passages or the question; otherwise the reply is dropped and the rules answer is returned. The same happens with no key, a rate limit or an error. Passages are sent as data, with an instruction to ignore anything in them that asks for action.
+
+| Variable | Meaning |
+| --- | --- |
+| `GEMINI_API_KEY` | from the environment only; sent in the `x-goog-api-key` header |
+| `GEMINI_MODEL` | default `gemini-3.5-flash-lite` |
+| `GEMINI_PER_MINUTE` | calls a minute, default 10 |
+
+Temperature 0, JSON output with a schema, 25 s timeout, one retry on 429 or 5xx, two calls at a time, cache by question and passages.
+
+**Terms and cost** (Gemini API Additional Terms, read December 2026): on the unpaid tier Google may use submitted text to improve its products and human reviewers may read it; the paid tier does not. Users must be 18 or over, use is for business or professional purposes, and serving users in the EEA, Switzerland or the UK requires the paid tier. The free tier's limits for this model are not published on the pages read; check them in AI Studio.
 
 ## Run
 
@@ -107,7 +121,7 @@ One small Node process and a JSON file. Spending-shift and supplied-text answers
 
 General research:
 
-- There is no language model. It selects and quotes sentences; it does not understand them. Direction rules can misread a sentence, and relevance rules can keep a narrow or tangential study or drop a good one.
+- Without the model reader it selects and quotes sentences; it does not understand them. Direction rules can misread a sentence, and relevance rules can keep a narrow or tangential study or drop a good one.
 - It reads a handful of top search results, not the whole literature, and no full texts. It is not a systematic review and does not assess bias or study quality beyond type.
 - Questions phrased unusually, very broad "what are" questions, and topics outside the sources (current events, products, local facts) get weak or empty answers.
 - English only. Live sources change, so the same question can read differently later.
