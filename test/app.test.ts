@@ -121,3 +121,12 @@ test("fresh produce and poultry are said after the Woolworths figures, and a sup
   assert.match(out.answer, /Independent greengrocers: more customers reported, no figure\./);
   assert.doesNotMatch((await ask("/shift", { business: "Medibank" })).answer, /Fresh produce/);
 });
+
+test("only the business and its recorded competitors carry confirmed or estimated spending records", () => {
+  // a supplier's own earnings hit is a statement: readers count these two groups as money lost or gained
+  for (const i of data.incidents) {
+    const known = [i.business, ...i.competitors.map((c) => c.name)];
+    for (const e of i.evidence.filter((e) => e.phase === "after" && e.linked_to_incident && e.basis !== "statement"))
+      assert.ok(known.includes(e.company), `${i.id} ${e.id}: ${e.company}`);
+  }
+});
