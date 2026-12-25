@@ -153,12 +153,15 @@ export function shift(data: Data, business: string, incidentDate: string | null,
   if (!seen.some((e) => e.company === incident.business && e.phase === "after" && e.measure)) unknown.push(`${incident.business}'s own sales effect: nothing published by ${cutoff}.`);
   if (competitors.length) unknown.push(`How much of ${incident.business}'s lost demand went to each competitor: figures cover different periods and measures and are not subtracted from one another.`);
 
-  const line = (e: Evidence) => `${e.company}: "${e.quote}" (${e.publisher}, ${e.published})`;
+  // who stands behind a figure is said inside its own item, so it cannot be read as part of the one before
+  const basis = (e: Evidence) => (e.basis === "confirmed" ? "; confirmed by the company" : e.estimated_by ? `; estimated by ${e.estimated_by}` : "");
+  const line = (e: Evidence) => `${e.company}: "${e.quote}" (${e.publisher}, ${e.published}${basis(e)}).`;
   const headline = seen.filter((e) => e.phase === "after" && e.linked_to_incident && e.measure);
   const figures = headline.length
     ? [
-        ...headline.filter((e) => e.basis === "confirmed").map((e) => `Confirmed. ${line(e)}`),
-        ...headline.filter((e) => e.basis === "estimated").map((e) => `Estimated by ${e.estimated_by}. ${line(e)}`),
+        `Published figures: ${headline.filter((e) => e.basis === "confirmed").length} confirmed, ${headline.filter((e) => e.basis === "estimated").length} estimated.`,
+        ...headline.filter((e) => e.basis === "confirmed").map(line),
+        ...headline.filter((e) => e.basis === "estimated").map(line),
       ].join(" ")
     : `Unknown: no sales figure linked to the incident had been published by ${cutoff}.`;
 
@@ -176,7 +179,7 @@ export function shift(data: Data, business: string, incidentDate: string | null,
   const without = competitors.filter((c) => c.figure === "unknown" && c !== asked);
   const quoted = new Set(competitors.map((c) => c.evidence).flat());
   const topics = seen.filter((e) => e.topic && !quoted.has(e.id));
-  const detail = topics.length ? `Fresh produce and poultry: ${topics.map((e) => `${e.estimated_by ? `Estimated by ${e.estimated_by}. ` : ""}${line(e)}`).join(" ")}` : "";
+  const detail = topics.length ? `Fresh produce and poultry: ${topics.map(line).join(" ")}` : "";
   // an incident for which nothing on spending has been found says so first, then what is known
   const silent = !incident.competitors.length && !headline.length;
   const known = seen.filter((e) => e.phase === "after" && e.linked_to_incident).map(line);

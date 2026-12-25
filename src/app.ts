@@ -9,6 +9,21 @@ const day = (v: string | null | undefined) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v
 
 const MAX_QUESTION = 6000;
 
+/** A JSON body's plain fields are read like query parameters; the query wins when both give one. */
+export function withBody(query: URLSearchParams, raw: string): URLSearchParams | null {
+  if (!raw.trim()) return query;
+  let body: unknown;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body)) return null;
+  const all = new URLSearchParams(query);
+  for (const [k, v] of Object.entries(body)) if ((typeof v === "string" || typeof v === "number") && !all.has(k)) all.set(k, String(v));
+  return all;
+}
+
 export function createApp(data: Data, now: () => Date = () => new Date(), research: Research = createResearch({ fetch, now, model: createModel({ models: "gemini-3.5-flash-lite,gemini-3.1-flash-lite" }) })) {
   return async function handle(path: string, query: URLSearchParams): Promise<Reply> {
     if (path === "/incidents") {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { createApp } from "../src/app.ts";
+import { createApp, withBody } from "../src/app.ts";
 import type { Data } from "../src/shift.ts";
 
 const data: Data = JSON.parse(readFileSync(new URL("../data/incidents.json", import.meta.url), "utf8"));
@@ -117,7 +117,7 @@ test("unknown companies, other companies and other years are not given these rec
 test("fresh produce and poultry are said after the Woolworths figures, and a supplier's estimate is named as one", async () => {
   const out = await ask("/shift", { business: "Woolworths" });
   assert.ok(out.answer.indexOf("$180 million") < out.answer.indexOf("Fresh produce and poultry:"));
-  assert.match(out.answer, /Estimated by Inghams, a poultry supplier to Woolworths\./);
+  assert.match(out.answer, /estimated by Inghams, a poultry supplier to Woolworths\)\./);
   assert.match(out.answer, /Independent greengrocers: more customers reported, no figure\./);
   assert.doesNotMatch((await ask("/shift", { business: "Medibank" })).answer, /Fresh produce/);
 });
@@ -129,4 +129,18 @@ test("only the business and its recorded competitors carry confirmed or estimate
     for (const e of i.evidence.filter((e) => e.phase === "after" && e.linked_to_incident && e.basis !== "statement"))
       assert.ok(known.includes(e.company), `${i.id} ${e.id}: ${e.company}`);
   }
+});
+
+test("each figure carries its own label, and the answer does not open as if all were confirmed", async () => {
+  const { answer } = await ask("/shift", { business: "Woolworths" });
+  assert.match(answer, /^Published figures: 1 confirmed, 3 estimated\. Woolworths: "[^"]*\$180 million[^"]*" \([^)]*; confirmed by the company\)\./);
+  assert.match(answer, /Coles: "[^"]*\$360 million[^"]*" \([^)]*; estimated by Coles itself\)\./);
+});
+
+test("a JSON body is read like query parameters", () => {
+  const read = (raw: string, q = "") => withBody(new URLSearchParams(q), raw);
+  assert.equal(read('{"question":"a & b?","as_of":"2026-12-20"}')?.get("question"), "a & b?");
+  assert.equal(read('{"question":"body"}', "question=query")?.get("question"), "query");
+  assert.equal(read("", "question=q")?.get("question"), "q");
+  for (const bad of ["{", "[1]", '"text"', "null"]) assert.equal(read(bad), null);
 });

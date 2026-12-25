@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { createServer } from "node:http";
-import { createApp } from "./app.ts";
+import { createServer, type IncomingMessage } from "node:http";
+import { createApp, withBody } from "./app.ts";
 
 const data = JSON.parse(readFileSync(new URL("../data/incidents.json", import.meta.url), "utf8"));
 const handle = createApp(data);
@@ -20,6 +20,20 @@ function allowed(ip: string): boolean {
   return ++hit.count <= LIMIT_PER_MINUTE;
 }
 
+const MAX_BODY = 64 * 1024;
+
+/** The request body as text, or null when it is over the limit. */
+async function bodyOf(req: IncomingMessage): Promise<string | null> {
+  const parts: Buffer[] = [];
+  let size = 0;
+  for await (const part of req) {
+    size += part.length;
+    if (size > MAX_BODY) return null;
+    parts.push(part);
+  }
+  return Buffer.concat(parts).toString("utf8");
+}
+
 const server = createServer(async (req, res) => {
   const send = (status: number, body: unknown) => {
     res.writeHead(status, { "content-type": "application/json" });
@@ -27,7 +41,7 @@ const server = createServer(async (req, res) => {
   };
   try {
     const url = new URL(req.url ?? "/", "http://spillway");
-    if (req.method !== "GET") return send(405, { error: "method_not_allowed" });
+    if (req.method !== "GET" && req.method !== "POST") return send(405, { error: "method_not_allowed" });
     if (url.pathname === "/health") return send(200, { status: "ok" });
     if (url.pathname === "/spillway.yaml") {
       res.writeHead(200, { "content-type": "application/yaml" });
@@ -35,7 +49,11 @@ const server = createServer(async (req, res) => {
     }
     const ip = String(req.headers["x-real-ip"] ?? req.headers["x-forwarded-for"] ?? req.socket.remoteAddress).split(",")[0]!.trim();
     if (!allowed(ip)) return send(429, { error: "rate_limited" });
-    const reply = await handle(url.pathname, url.searchParams);
+    const raw = await bodyOf(req);
+    if (raw === null) return send(413, { error: "body_too_large" });
+    const query = withBody(url.searchParams, raw);
+    if (!query) return send(400, { error: "bad_body", message: "the body must be a JSON object, for example {\"question\": \"...\"}" });
+    const reply = await handle(url.pathname, query);
     send(reply.status, reply.body);
   } catch (e) {
     console.error(e);
