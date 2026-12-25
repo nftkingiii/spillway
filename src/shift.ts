@@ -35,6 +35,8 @@ export type Incident = {
   competitors: { name: string; ticker: string | null; named_by: string[] }[];
   evidence: Evidence[];
   pending: { from: string; until: string; what: string }[];
+  /** the company's own exchange notices, listed by title only: ASX limits how their text may be used */
+  notices?: { published: string; title: string; price_sensitive: boolean; url: string }[];
 };
 
 export type Data = { checked_on: string; incidents: Incident[] };
@@ -192,6 +194,7 @@ export function shift(data: Data, business: string, incidentDate: string | null,
       ].filter(Boolean).join(" ")
     : [shop, asked ? describe(asked) : "", figures, ...without.map(describe), detail].filter(Boolean).join(" ");
   const sources = [...new Set(seen.map((e) => e.url))];
+  const notices = (incident.notices ?? []).filter((n) => n.published <= cutoff);
 
   return {
     ...base,
@@ -203,6 +206,7 @@ export function shift(data: Data, business: string, incidentDate: string | null,
     competitors,
     before_after,
     unknown,
+    ...(notices.length ? { official_notices: notices, official_notices_note: "Links to the company's own exchange notices, by title; their text is not quoted or summarised here." } : {}),
     answer: summary,
     reason: `${seen.length} checked quote(s) published by ${cutoff}; records last checked ${data.checked_on}`,
     sources,

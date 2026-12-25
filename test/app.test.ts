@@ -144,3 +144,10 @@ test("a JSON body is read like query parameters", () => {
   assert.equal(read("", "question=q")?.get("question"), "q");
   for (const bad of ["{", "[1]", '"text"', "null"]) assert.equal(read(bad), null);
 });
+
+test("the company's own notices are linked by title, only up to the date asked about", async () => {
+  const now = await ask("/shift", { business: "Woolworths", as_of: "2026-12-20" });
+  assert.deepEqual(now.official_notices.map((n: any) => n.published), ["2026-12-04", "2026-12-08", "2026-12-14", "2026-12-16"]);
+  assert.equal((await ask("/shift", { business: "Woolworths", as_of: "2026-12-15" })).official_notices.length, 3);
+  assert.equal((await ask("/shift", { business: "Medibank" })).official_notices, undefined);
+});

@@ -298,6 +298,32 @@
           "until": "2027-02-09",
           "what": "ABS household spending for December 2026, the first official month covering the incident, is due 9 February 2027."
         }
+      ],
+      "notices": [
+        {
+          "published": "2026-12-04",
+          "title": "Woolworths Group investigating cyber security incident",
+          "price_sensitive": false,
+          "url": "https://www.asx.com.au/asx/v2/statistics/displayAnnouncement.do?display=pdf&idsId=03175164"
+        },
+        {
+          "published": "2026-12-08",
+          "title": "Woolworths investigating further cyber security incident",
+          "price_sensitive": true,
+          "url": "https://www.asx.com.au/asx/v2/statistics/displayAnnouncement.do?display=pdf&idsId=03176388"
+        },
+        {
+          "published": "2026-12-14",
+          "title": "Further update on criminal cyber incidents",
+          "price_sensitive": true,
+          "url": "https://www.asx.com.au/asx/v2/statistics/displayAnnouncement.do?display=pdf&idsId=03178295"
+        },
+        {
+          "published": "2026-12-16",
+          "title": "Further update on criminal cyber incidents",
+          "price_sensitive": true,
+          "url": "https://www.asx.com.au/asx/v2/statistics/displayAnnouncement.do?display=pdf&idsId=03179588"
+        }
       ]
     },
     {
