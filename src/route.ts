@@ -1,4 +1,4 @@
-import type { Data } from "./shift.ts";
+import { mention, type Data } from "./shift.ts";
 
 const CYBER = /\b(cyber[- ]?\w*|hack(s|ed|ing|ers?)?|data (breach|leak|theft)|breach|ransomware|outage|attack|incident)\b/i;
 const MOVEMENT = /\b(spend\w*|sales|customers?|shoppers?|policy ?holders?|policies|members|market share|revenue|demand|business|gain\w*|lose|loses|lost|losing|pick(s|ed)? up|switch\w*|benefit\w*|mov(e|ed|es|ing)|went|go|goes|won|winners?|losers?)\b/i;
@@ -10,7 +10,7 @@ const named = (text: string, word: string) => new RegExp(`\\b${word}\\b`, "i").t
 export function isSpendingShift(data: Data, question: string): boolean {
   const q = question.trim();
   if (q.length > 500 || RESEARCH.test(q) || /\n/.test(q)) return false;
-  const business = data.incidents.find((i) => i.aliases.some((a) => named(q, a)));
+  const business = data.incidents.find((i) => mention(i, q));
   if (business) {
     // the company alone, or who gained or lost: after an incident, or between it and a recorded competitor
     if (q.split(/\s+/).length <= 3) return true;

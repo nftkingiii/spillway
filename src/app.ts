@@ -32,12 +32,6 @@ export function createApp(data: Data, now: () => Date = () => new Date(), resear
     const asOf = day(given) ?? day(/\bas of (\d{4}-\d{2}-\d{2})/i.exec(question)?.[1]);
     const incidentDate = day(query.get("incident_date"));
 
-    // in a free question the affected business is the first one with a record that is named
-    const first = data.incidents
-      .flatMap((i) => i.aliases.map((a) => ({ a, at: question.search(new RegExp(`\\b${a}\\b`, "i")) })))
-      .filter((m) => m.at >= 0)
-      .sort((x, y) => x.at - y.at)[0];
-    const business = path === "/research" && first ? first.a : question;
-    return { status: 200, body: { question, ...shift(data, business, incidentDate, asOf, now(), question) } };
+    return { status: 200, body: { question, ...shift(data, question, incidentDate, asOf, now(), question) } };
   };
 }

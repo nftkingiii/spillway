@@ -1,5 +1,5 @@
 {
-  "checked_on": "2026-12-23",
+  "checked_on": "2026-12-24",
   "incidents": [
     {
       "id": "woolworths-2026-12",
@@ -42,6 +42,14 @@
           "ticker": null,
           "named_by": [
             "independents-benefit"
+          ]
+        },
+        {
+          "name": "Independent greengrocers",
+          "ticker": null,
+          "named_by": [
+            "greengrocers-customers",
+            "mnm-influx"
           ]
         }
       ],
@@ -202,6 +210,86 @@
           "url": "https://www.abs.gov.au/statistics/economy/finance/monthly-household-spending-indicator/latest-release",
           "quote": "In October 2026, household spending: rose 0.1% month-on-month on a current price, seasonally adjusted basis.",
           "measure": "Total household spending, all industries (no company split)"
+        },
+        {
+          "id": "greengrocers-customers",
+          "company": "Independent greengrocers",
+          "phase": "after",
+          "basis": "statement",
+          "linked_to_incident": true,
+          "published": "2026-12-15",
+          "publisher": "HortiDaily",
+          "source_type": "trade_press",
+          "url": "https://www.hortidaily.com/article/9902649/woolworths-cyberattack-delays-grower-payments-and-shifts-produce-demand/",
+          "quote": "Independent greengrocers and fresh produce retailers in Australia have reported increased customer numbers",
+          "topic": "fresh produce"
+        },
+        {
+          "id": "mnm-influx",
+          "company": "Independent greengrocers",
+          "phase": "after",
+          "basis": "statement",
+          "linked_to_incident": true,
+          "published": "2026-12-15",
+          "publisher": "HortiDaily",
+          "source_type": "trade_press",
+          "url": "https://www.hortidaily.com/article/9902649/woolworths-cyberattack-delays-grower-payments-and-shifts-produce-demand/",
+          "quote": "reported an influx of customers who would normally shop at Woolworths",
+          "topic": "fresh produce"
+        },
+        {
+          "id": "growers-price",
+          "company": "Fresh produce growers",
+          "phase": "after",
+          "basis": "statement",
+          "linked_to_incident": true,
+          "published": "2026-12-18",
+          "publisher": "SmartCompany",
+          "source_type": "press_report",
+          "url": "https://www.smartcompany.com.au/economy/killing-us-farmers-count-cost-of-woolworths-cyber-attack/",
+          "quote": "the stock he could offload elsewhere was selling for half the regular price.",
+          "topic": "fresh produce"
+        },
+        {
+          "id": "wow-poultry-direct",
+          "company": "Woolworths",
+          "phase": "after",
+          "basis": "statement",
+          "linked_to_incident": true,
+          "published": "2026-12-18",
+          "publisher": "SmartCompany, quoting a Woolworths statement",
+          "source_type": "press_quote_of_company_statement",
+          "url": "https://www.smartcompany.com.au/economy/killing-us-farmers-count-cost-of-woolworths-cyber-attack/",
+          "quote": "We are working with milk, egg and poultry producers to truck their stock direct to our stores and bypass our distribution centres.",
+          "topic": "poultry"
+        },
+        {
+          "id": "inghams-volumes",
+          "company": "Inghams",
+          "phase": "after",
+          "basis": "estimated",
+          "linked_to_incident": true,
+          "published": "2026-12-15",
+          "publisher": "Just Food, quoting the Inghams exchange filing of 15 December",
+          "source_type": "press_quote_of_company_statement",
+          "url": "https://www.just-food.com/news/inghams-pulls-guidance-woolworths-cyberbreach/",
+          "quote": "The key assumptions supporting this estimate include lower sales volumes into Woolworths, increased levels of wastage and extended weakness in wholesale channel performance",
+          "topic": "poultry",
+          "estimated_by": "Inghams, a poultry supplier to Woolworths"
+        },
+        {
+          "id": "inghams-ebit",
+          "company": "Inghams",
+          "phase": "after",
+          "basis": "estimated",
+          "linked_to_incident": true,
+          "published": "2026-12-15",
+          "publisher": "Just Food",
+          "source_type": "press_report_of_company_figures",
+          "url": "https://www.just-food.com/news/inghams-pulls-guidance-woolworths-cyberbreach/",
+          "quote": "Inghams expects the supply chain disruption to wipe A$10m to A$20m off its first-half EBIT to 26 December.",
+          "topic": "poultry",
+          "estimated_by": "Inghams, about its own earnings, not shoppers' spending"
         }
       ],
       "pending": [
@@ -285,6 +373,250 @@
           "url": "https://announcements.asx.com.au/asxpdf/20230220/pdf/45lrv9j32mfchc.pdf",
           "quote": "nib's core arhi business reported premium revenue growth of 4.3% to $1.2 billion as a result of the 2022 annual price increase and net policyholder growth of 4.2%",
           "measure": "Resident policyholder growth, 12 months to 31 December 2022"
+        }
+      ],
+      "pending": []
+    },
+    {
+      "id": "yotpo-2026-12",
+      "business": "Yotpo",
+      "aliases": [
+        "yotpo"
+      ],
+      "shops": [
+        "kmart",
+        "david jones",
+        "kathmandu",
+        "rip curl",
+        "ikea",
+        "alpha-h",
+        "bed threads",
+        "billini",
+        "bonds.com.au",
+        "bras n things",
+        "brasnthings",
+        "decjuba",
+        "elk the label",
+        "nourished life",
+        "flora & fauna",
+        "huxbaby",
+        "kidstuff",
+        "kikki.k",
+        "lskd",
+        "mode mischief",
+        "p.e. nation",
+        "purebaby",
+        "quad lock",
+        "selfie leslie",
+        "simone perele",
+        "sportscraft",
+        "strandbags",
+        "volcom",
+        "oboz",
+        "meshki",
+        "muscle nation",
+        "musclenation",
+        "bulk nutrients",
+        "inglewood coffee roasters",
+        "unison label",
+        "Bonds",
+        "JAG",
+        "SABA",
+        "Antler",
+        "Mocka",
+        "Archies",
+        "Nala"
+      ],
+      "ticker": null,
+      "sector": "e-commerce software",
+      "incident_date": "2026-12-10",
+      "description": "Unauthorised access to data held by Yotpo, a reviews and loyalty platform used by online shops, disclosed to its customers on 10 December 2026.",
+      "competitors": [],
+      "evidence": [
+        {
+          "id": "yotpo-access",
+          "company": "Yotpo",
+          "phase": "after",
+          "basis": "statement",
+          "linked_to_incident": true,
+          "published": "2026-12-11",
+          "publisher": "Yotpo",
+          "source_type": "company_release",
+          "url": "https://www.yotpo.com/blog/notice-of-security-incident",
+          "quote": "data from some of our customers’ stores was included, and we have notified those customers directly."
+        },
+        {
+          "id": "yotpo-shops",
+          "company": "Yotpo",
+          "phase": "after",
+          "basis": "statement",
+          "linked_to_incident": true,
+          "published": "2026-12-18",
+          "publisher": "SmartCompany",
+          "source_type": "press_report",
+          "url": "https://smartcompany.com.au/information-technology/yotpo-breach-exposes-customer-data-for-rip-curl-purebaby-antler-and-more/",
+          "quote": "Dozens of Australian companies now say their customer information was exposed in the Yotpo cyber attack"
+        },
+        {
+          "id": "yotpo-ikea",
+          "company": "IKEA Australia",
+          "phase": "after",
+          "basis": "statement",
+          "linked_to_incident": true,
+          "published": "2026-12-22",
+          "publisher": "SmartCompany",
+          "source_type": "press_report",
+          "url": "https://www.smartcompany.com.au/information-technology/ikea-australia-kmart-david-jones-yotpo-cyber-breach/",
+          "quote": "IKEA Australia informed its customers on Monday that some customer data was accessed and downloaded via the Yotpo platform"
+        }
+      ],
+      "pending": []
+    },
+    {
+      "id": "bunnings-2026-12",
+      "business": "Bunnings",
+      "aliases": [
+        "bunnings",
+        "bunnings warehouse",
+        "wesfarmers"
+      ],
+      "ticker": "WES",
+      "sector": "hardware retail",
+      "incident_date": "2026-12-10",
+      "description": "Unauthorised access to Bunnings customer and supplier records, disclosed on 10 December 2026 and widened on 14 December to order platforms.",
+      "competitors": [],
+      "evidence": [
+        {
+          "id": "bunnings-open",
+          "company": "Bunnings",
+          "phase": "after",
+          "basis": "statement",
+          "linked_to_incident": true,
+          "published": "2026-12-14",
+          "publisher": "Wesfarmers ASX announcement",
+          "source_type": "company_release",
+          "url": "https://announcements.asx.com.au/asxpdf/20261214/pdf/077tgskq4ffnhr.pdf",
+          "quote": "There has been no disruption to Bunnings services, and customers can continue to shop in stores and online."
+        },
+        {
+          "id": "bunnings-outlook",
+          "company": "Bunnings",
+          "phase": "after",
+          "basis": "statement",
+          "linked_to_incident": true,
+          "published": "2026-12-11",
+          "publisher": "The Motley Fool Australia, reporting Wesfarmers",
+          "source_type": "press_report_of_company_statement",
+          "url": "https://www.fool.com.au/2026/12/11/another-day-another-breach-bunnings-named-latest-cyberattack-victim/",
+          "quote": "The retailer also said the incident will not materially impact Wesfarmers' financial performance."
+        }
+      ],
+      "pending": []
+    },
+    {
+      "id": "nab-2026-12",
+      "business": "NAB",
+      "aliases": [
+        "national australia bank"
+      ],
+      "cased": [
+        "NAB"
+      ],
+      "ticker": "NAB",
+      "sector": "banking",
+      "incident_date": "2026-12-09",
+      "description": "A distributed denial-of-service attack took NAB internet and app banking down for some hours on 9 December 2026.",
+      "competitors": [],
+      "evidence": [
+        {
+          "id": "nab-disruption",
+          "company": "NAB",
+          "phase": "after",
+          "basis": "statement",
+          "linked_to_incident": true,
+          "published": "2026-12-09",
+          "publisher": "NAB",
+          "source_type": "company_release",
+          "url": "https://www.nab.com.au/news/nab-updates/service-disruption-update",
+          "quote": "NAB customers experienced disruption to Internet and app banking services."
+        },
+        {
+          "id": "nab-restored",
+          "company": "NAB",
+          "phase": "after",
+          "basis": "statement",
+          "linked_to_incident": true,
+          "published": "2026-12-09",
+          "publisher": "NAB",
+          "source_type": "company_release",
+          "url": "https://www.nab.com.au/news/nab-updates/service-disruption-update",
+          "quote": "The disruption has now been resolved and services have been restored."
+        },
+        {
+          "id": "nab-locked-out",
+          "company": "NAB",
+          "phase": "after",
+          "basis": "statement",
+          "linked_to_incident": true,
+          "published": "2026-12-10",
+          "publisher": "InDaily",
+          "source_type": "press_report",
+          "url": "https://www.indailysa.com.au/news/just-in/2026/12/10/cyberattack-nab",
+          "quote": "Thousands of NAB customers were unable to access their accounts online on Wednesday"
+        }
+      ],
+      "pending": []
+    },
+    {
+      "id": "auspost-2026-12",
+      "business": "Australia Post",
+      "aliases": [
+        "australia post",
+        "auspost",
+        "aus post",
+        "auspost.com.au"
+      ],
+      "ticker": null,
+      "sector": "postal and logistics",
+      "incident_date": "2026-12-04",
+      "description": "Unauthorised access to customer and team member data, identified on 4 December 2026 and disclosed on 8 December.",
+      "competitors": [],
+      "evidence": [
+        {
+          "id": "auspost-operations",
+          "company": "Australia Post",
+          "phase": "after",
+          "basis": "statement",
+          "linked_to_incident": true,
+          "published": "2026-12-08",
+          "publisher": "Australia Post",
+          "source_type": "company_release",
+          "url": "https://auspost.com.au/disruptions-and-updates/domestic-service-updates/cyber-security-incident",
+          "quote": "there is no impact to Australia Post's operations, products or services."
+        },
+        {
+          "id": "auspost-exposed",
+          "company": "Australia Post",
+          "phase": "after",
+          "basis": "statement",
+          "linked_to_incident": true,
+          "published": "2026-12-09",
+          "publisher": "SmartCompany",
+          "source_type": "press_report",
+          "url": "https://www.smartcompany.com.au/retail/small-retailers-seek-answers-australia-post-customer-data-breach/",
+          "quote": "the personal information of approximately five million customers and 335,000 current and former employees had been accessed."
+        },
+        {
+          "id": "auspost-retailer",
+          "company": "Weary Theory and other small retailers",
+          "phase": "after",
+          "basis": "statement",
+          "linked_to_incident": true,
+          "published": "2026-12-09",
+          "publisher": "SmartCompany",
+          "source_type": "press_report",
+          "url": "https://www.smartcompany.com.au/retail/small-retailers-seek-answers-australia-post-customer-data-breach/",
+          "quote": "the incident had given him “even less faith” in the postal service."
         }
       ],
       "pending": []

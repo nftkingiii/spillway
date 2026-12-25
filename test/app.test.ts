@@ -32,8 +32,10 @@ test("as_of hides later information, including who the competitors turned out to
   const out = await ask("/shift", { business: "Woolworths", as_of: "2026-12-16" });
   const text = JSON.stringify(out);
   assert.ok(!text.includes("$360 million") && !text.includes("Aldi"));
-  assert.deepEqual(out.competitors.map((c: any) => c.name), ["Coles"]);
+  assert.deepEqual(out.competitors.map((c: any) => c.name), ["Coles", "Independent greengrocers"]);
   assert.equal(out.competitors[0].gain_from_incident, "unknown");
+  assert.equal(out.competitors[1].gain_from_incident, "reported");
+  assert.equal(out.competitors[1].figure, "unknown");
   assert.match(out.answer, /\$180 million/);
   const before = await ask("/shift", { business: "Woolworths", as_of: "2026-12-01" });
   assert.equal(before.status, "unknown");
@@ -69,4 +71,53 @@ test("a question about one company is answered about that company first", async 
   assert.match(aldi.answer, /^Aldi: a gain is expected by Craig Woolford, MST Marquee, but no figure/);
   const nib = await ask("/research", { question: "Did nib gain customers from Medibank?" });
   assert.match(nib.answer, /^nib: gain unknown/);
+});
+
+const after = (name: string) => `Where did customer spending go after the ${name} cyber incident?`;
+
+test("the four cases with no spending figure say so and name no one who gained", async () => {
+  for (const [name, id] of [["Yotpo", "yotpo-2026-12"], ["Bunnings", "bunnings-2026-12"], ["NAB", "nab-2026-12"], ["National Australia Bank", "nab-2026-12"], ["Australia Post", "auspost-2026-12"]]) {
+    const out = await ask("/research", { question: after(name!) });
+    assert.equal(out.incident.id, id, name);
+    assert.match(out.answer, /^Where customer spending went after .* is unknown/, name);
+    assert.match(out.answer, /What is published: /);
+    assert.deepEqual(out.competitors, []);
+    assert.equal(out.confidence, 0);
+  }
+  assert.equal((await ask("/shift", { business: "nab" })).incident.id, "nab-2026-12");
+  assert.equal((await ask("/shift", { business: "Australia Post", incident_date: "2026-12-08" })).incident.id, "auspost-2026-12");
+});
+
+test("a shop in the Yotpo breach is answered from the Yotpo record, and said to be one", async () => {
+  for (const shop of ["Kmart", "kmart.com.au", "David Jones", "IKEA", "Rip Curl", "Bonds"]) {
+    const out = await ask("/research", { question: after(shop) });
+    assert.equal(out.incident.id, "yotpo-2026-12", shop);
+    assert.ok(out.answer.startsWith(`${shop.replace(".com.au", "")} is reported as one of the businesses`), out.answer);
+  }
+});
+
+test("incidents are not mixed up", async () => {
+  const id = async (question: string) => (await ask("/research", { question })).incident?.id;
+  assert.equal(await id("Did Bunnings gain from the Woolworths cyber attack?"), "woolworths-2026-12");
+  assert.equal(await id("Did Bunnings gain customers when Woolworths went down?"), "woolworths-2026-12");
+  assert.equal(await id("Did Woolworths gain customers from the NAB outage?"), "nab-2026-12");
+  assert.equal(await id("Did Kmart gain sales from the Woolworths cyber attack?"), "woolworths-2026-12");
+  assert.equal(await id("Did Coles nab Woolworths shoppers after the cyber attack?"), "woolworths-2026-12");
+});
+
+test("unknown companies, other companies and other years are not given these records", async () => {
+  for (const question of [after("Optus"), after("Coles"), "Where did customers go after the 2022 Woolworths cyber attack?", "Where did Kmart's customers go after its 2023 data breach?", "Did sales of government bonds fall after the Telstra cyber incident?"]) {
+    const out = await ask("/research", { question });
+    assert.equal(out.confidence ?? 0, 0, question);
+    assert.ok(!out.incident, question);
+  }
+  assert.equal((await ask("/shift", { business: "Bunnings", incident_date: "2025-06-01" })).status, "unknown");
+});
+
+test("fresh produce and poultry are said after the Woolworths figures, and a supplier's estimate is named as one", async () => {
+  const out = await ask("/shift", { business: "Woolworths" });
+  assert.ok(out.answer.indexOf("$180 million") < out.answer.indexOf("Fresh produce and poultry:"));
+  assert.match(out.answer, /Estimated by Inghams, a poultry supplier to Woolworths\./);
+  assert.match(out.answer, /Independent greengrocers: more customers reported, no figure\./);
+  assert.doesNotMatch((await ask("/shift", { business: "Medibank" })).answer, /Fresh produce/);
 });
