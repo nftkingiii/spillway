@@ -301,28 +301,39 @@
       ],
       "notices": [
         {
+          "company": "Woolworths",
           "published": "2026-12-04",
           "title": "Woolworths Group investigating cyber security incident",
           "price_sensitive": false,
           "url": "https://www.asx.com.au/asx/v2/statistics/displayAnnouncement.do?display=pdf&idsId=03175164"
         },
         {
+          "company": "Woolworths",
           "published": "2026-12-08",
           "title": "Woolworths investigating further cyber security incident",
           "price_sensitive": true,
           "url": "https://www.asx.com.au/asx/v2/statistics/displayAnnouncement.do?display=pdf&idsId=03176388"
         },
         {
+          "company": "Woolworths",
           "published": "2026-12-14",
           "title": "Further update on criminal cyber incidents",
           "price_sensitive": true,
           "url": "https://www.asx.com.au/asx/v2/statistics/displayAnnouncement.do?display=pdf&idsId=03178295"
         },
         {
+          "company": "Woolworths",
           "published": "2026-12-16",
           "title": "Further update on criminal cyber incidents",
           "price_sensitive": true,
           "url": "https://www.asx.com.au/asx/v2/statistics/displayAnnouncement.do?display=pdf&idsId=03179588"
+        },
+        {
+          "company": "Coles",
+          "published": "2026-12-23",
+          "title": "1H27 Supermarkets Trading and Guidance Update",
+          "price_sensitive": true,
+          "url": "https://www.asx.com.au/asx/v2/statistics/displayAnnouncement.do?display=pdf&idsId=03182116"
         }
       ]
     },

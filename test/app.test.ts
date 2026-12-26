@@ -137,12 +137,24 @@ test("each figure carries its own label, and the answer does not open as if all 
   assert.match(answer, /Coles: "[^"]*\$360 million[^"]*" \([^)]*; estimated by Coles itself\)\./);
 });
 
+test("the figure of the company asked about is quoted once, with its label, and still counted", async () => {
+  const { answer } = await ask("/shift", { question: "How did Coles' sales change during the December 2026 Woolworths cyber attack?", business: "Woolworths" });
+  assert.match(answer, /^Coles: gain estimated\. "[^"]*\$360 million[^"]*" \([^)]*; estimated by Coles itself\)\. Published figures, including this one: 1 confirmed, 3 estimated\. Woolworths: /);
+  assert.equal(answer.split("$360 million").length, 2);
+});
+
 test("a JSON body is read like query parameters", () => {
   const read = (raw: string, q = "") => withBody(new URLSearchParams(q), raw);
   assert.equal(read('{"question":"a & b?","as_of":"2026-12-20"}')?.get("question"), "a & b?");
   assert.equal(read('{"question":"body"}', "question=query")?.get("question"), "query");
   assert.equal(read("", "question=q")?.get("question"), "q");
   for (const bad of ["{", "[1]", '"text"', "null"]) assert.equal(read(bad), null);
+});
+
+test("Coles' own notice is linked from the day it was published", async () => {
+  const notices = async (as_of: string) => (await ask("/shift", { business: "Woolworths", as_of })).official_notices.filter((n: any) => n.company === "Coles");
+  assert.equal((await notices("2026-12-22")).length, 0);
+  assert.deepEqual((await notices("2026-12-23")).map((n: any) => n.title), ["1H27 Supermarkets Trading and Guidance Update"]);
 });
 
 test("the company's own notices are linked by title, only up to the date asked about", async () => {

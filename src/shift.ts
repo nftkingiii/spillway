@@ -35,8 +35,8 @@ export type Incident = {
   competitors: { name: string; ticker: string | null; named_by: string[] }[];
   evidence: Evidence[];
   pending: { from: string; until: string; what: string }[];
-  /** the company's own exchange notices, listed by title only: ASX limits how their text may be used */
-  notices?: { published: string; title: string; price_sensitive: boolean; url: string }[];
+  /** the companies' own exchange notices, listed by title only: ASX limits how their text may be used */
+  notices?: { company: string; published: string; title: string; price_sensitive: boolean; url: string }[];
 };
 
 export type Data = { checked_on: string; incidents: Incident[] };
@@ -159,17 +159,20 @@ export function shift(data: Data, business: string, incidentDate: string | null,
   const basis = (e: Evidence) => (e.basis === "confirmed" ? "; confirmed by the company" : e.estimated_by ? `; estimated by ${e.estimated_by}` : "");
   const line = (e: Evidence) => `${e.company}: "${e.quote}" (${e.publisher}, ${e.published}${basis(e)}).`;
   const headline = seen.filter((e) => e.phase === "after" && e.linked_to_incident && e.measure);
+  // the figure of the company asked about opens the answer, so it is counted below but not quoted again
+  const asked = askedAbout(question, competitors);
+  const rest = headline.filter((e) => e.id !== asked?.figure);
   const figures = headline.length
     ? [
-        `Published figures: ${headline.filter((e) => e.basis === "confirmed").length} confirmed, ${headline.filter((e) => e.basis === "estimated").length} estimated.`,
-        ...headline.filter((e) => e.basis === "confirmed").map(line),
-        ...headline.filter((e) => e.basis === "estimated").map(line),
+        `Published figures${rest.length < headline.length ? ", including this one" : ""}: ${headline.filter((e) => e.basis === "confirmed").length} confirmed, ${headline.filter((e) => e.basis === "estimated").length} estimated.`,
+        ...rest.filter((e) => e.basis === "confirmed").map(line),
+        ...rest.filter((e) => e.basis === "estimated").map(line),
       ].join(" ")
     : `Unknown: no sales figure linked to the incident had been published by ${cutoff}.`;
 
   const describe = (c: (typeof competitors)[number]) => {
     const e = seen.find((x) => x.id === c.figure);
-    if (e) return `${c.name}: gain ${c.gain_from_incident}. "${e.quote}" (${e.publisher}, ${e.published}).`;
+    if (e) return `${c.name}: gain ${c.gain_from_incident}. "${e.quote}" (${e.publisher}, ${e.published}${basis(e)}).`;
     if (c.gain_from_incident === "reported") {
       const said = seen.find((x) => x.company === c.name && x.linked_to_incident)!;
       return `${c.name}: more customers reported, no figure. "${said.quote}" (${said.publisher}, ${said.published}).`;
@@ -177,7 +180,6 @@ export function shift(data: Data, business: string, incidentDate: string | null,
     if (c.gain_from_incident === "unknown") return `${c.name}: gain unknown, no source published by ${cutoff} says it gained because of the incident.`;
     return `${c.name}: a gain is expected by ${seen.find((x) => c.evidence.includes(x.id) && x.linked_to_incident && x.estimated_by)?.estimated_by ?? "a third party"}, but no figure has been published.`;
   };
-  const asked = askedAbout(question, competitors);
   const without = competitors.filter((c) => c.figure === "unknown" && c !== asked);
   const quoted = new Set(competitors.map((c) => c.evidence).flat());
   const topics = seen.filter((e) => e.topic && !quoted.has(e.id));
@@ -206,7 +208,7 @@ export function shift(data: Data, business: string, incidentDate: string | null,
     competitors,
     before_after,
     unknown,
-    ...(notices.length ? { official_notices: notices, official_notices_note: "Links to the company's own exchange notices, by title; their text is not quoted or summarised here." } : {}),
+    ...(notices.length ? { official_notices: notices, official_notices_note: "Links to the companies' own exchange notices, by title; their text is not quoted or summarised here." } : {}),
     answer: summary,
     reason: `${seen.length} checked quote(s) published by ${cutoff}; records last checked ${data.checked_on}`,
     sources,
