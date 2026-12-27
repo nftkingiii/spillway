@@ -1,5 +1,7 @@
+import { asksRecovery, asksWhoWasHit, caveats, otherCompanies, writtenAsOf, writtenSince } from "./ask.ts";
+
 const sydney = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney", year: "numeric", month: "2-digit", day: "2-digit" });
-const sydneyDay = (at: Date): string => sydney.format(at);
+export const sydneyDay = (at: Date): string => sydney.format(at);
 
 export type Evidence = {
   id: string;
@@ -18,6 +20,8 @@ export type Evidence = {
   estimated_by?: string;
   /** a part of the business the record is about, such as poultry; said in the answer after the main figures */
   topic?: string;
+  /** says whether service was, or still is not, back */
+  recovery?: boolean;
 };
 
 export type Incident = {
@@ -44,6 +48,16 @@ export type Data = { checked_on: string; incidents: Incident[] };
 const named = (text: string, alias: string) => new RegExp(`\\b${alias}\\b`, "i").test(text);
 const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/**
+ * A name that is also a verb ("nab"), typed in lower case, counts when it stands where only a name can: before an
+ * incident word, after "at" or "leave", or as the subject of "did nab customers ...". "Did Coles nab shoppers" is not one.
+ */
+const lowerName = (name: string) =>
+  new RegExp(
+    `\\b${escaped(name)}\\b(?=(?:['’]s)?(?:\\s+(?:bank\\w*|app|online|internet))*\\s+(?:cyber|hack|outage|breach|data breach|ddos|incident|attack|app\\b|bank))|(?<=\\b(?:at|with|leave|left|leaving|quit)\\s)${escaped(name)}\\b|(?<=\\b(?:did|do|does|has|have|were|are|is|was|how many)\\s)${escaped(name)}\\b`,
+    "i",
+  );
+
 type Mention = { at: number; text: string; incident: Incident; shop: boolean };
 
 /** Where an incident's business, or a shop caught in it, is first named in the text. */
@@ -56,7 +70,7 @@ export function mention(incident: Incident, text: string): Mention | null {
   const cased = incident.cased ?? [];
   const shops = incident.shops ?? [];
   const own =
-    first([...incident.aliases, ...cased.filter((n) => text.trim().toLowerCase() === n.toLowerCase())], "i") ?? first(cased, "");
+    first([...incident.aliases, ...cased.filter((n) => text.trim().toLowerCase() === n.toLowerCase())], "i") ?? first(cased, "") ?? cased.map((n) => lowerName(n).exec(text)).find((m) => m !== null);
   if (own) return { at: own.index, text: own[0], incident, shop: false };
   const shop = first(shops.filter((n) => !/^[A-Z]/.test(n)), "i") ?? first(shops.filter((n) => /^[A-Z]/.test(n)), "");
   return shop ? { at: shop.index, text: shop[0], incident, shop: true } : null;
@@ -64,9 +78,12 @@ export function mention(incident: Incident, text: string): Mention | null {
 
 /** A year before the incident's, with no mention of its own year or later, asks about some other incident. */
 function otherYear(text: string, incident: Incident): boolean {
-  const years = (text.replace(/\bas of \d{4}-\d{2}-\d{2}/gi, "").match(/\b20\d\d\b/g) ?? []).map(Number);
+  const years = (text.replace(writtenAsOf(text, "9999-12-31")?.text ?? "", "").match(/\b20\d\d\b/g) ?? []).map(Number);
   return years.length > 0 && years.every((y) => y < Number(incident.incident_date.slice(0, 4)));
 }
+
+/** What follows a name when the incident is that company's own: "'s December cyber attack", " outage". */
+const STRUCK = /^(?:['’]s?)?(?:\s+[\w-]+){0,2}?\s+(?:cyber|hack|data (?:breach|leak|theft)|breach|ransomware|outage|ddos|attack|incident)/i;
 
 /**
  * The affected business: the one whose name sits against "cyber attack", "outage" and the like; failing that, not one
@@ -81,7 +98,7 @@ export function findMention(data: Data, text: string, incidentDate?: string | nu
   const own = all.filter((m) => !m.shop);
   let found = (own.length ? own : all).sort((a, b) => a.at - b.at || b.incident.incident_date.localeCompare(a.incident.incident_date));
   const struck = found.find((m) =>
-    /^(?:['’]s?)?(?:\s+[\w-]+){0,2}?\s+(?:cyber|hack|data (?:breach|leak|theft)|breach|ransomware|outage|attack|incident)/i.test(text.slice(m.at + m.text.length)),
+    STRUCK.test(text.slice(m.at + m.text.length)),
   );
   if (struck) return struck;
   const rival = (m: Mention) => found.some((o) => o !== m && o.incident.competitors.some((c) => named(c.name, escaped(m.text))));
@@ -89,8 +106,30 @@ export function findMention(data: Data, text: string, incidentDate?: string | nu
   return found[0] ?? null;
 }
 
+/** Other recorded businesses listed beside the one found ("Woolworths, Medibank and DP World"), not ones it is weighed against. */
+function listedWith(data: Data, text: string, found: Mention): Mention[] {
+  const own = data.incidents.map((i) => mention(i, text)).filter((m) => m !== null && !m.shop && !otherYear(text, m.incident)) as Mention[];
+  own.sort((a, b) => a.at - b.at);
+  const joined = (a: Mention, b: Mention) => {
+    const between = text.slice(a.at + a.text.length, b.at);
+    return between.length <= 60 && /(,|&|\b(and|or|vs\.?|versus|with)\b)/i.test(between) && !/\b(from|gain\w*|lose|lost|to|than|after|when|did)\b|[?!]/i.test(between);
+  };
+  const at = own.findIndex((m) => m.incident === found.incident);
+  let from = at;
+  let to = at;
+  while (from > 0 && joined(own[from - 1]!, own[from]!)) from--;
+  while (to < own.length - 1 && joined(own[to]!, own[to + 1]!)) to++;
+  return own.slice(from, to + 1).filter((m) => m.incident !== found.incident);
+}
+
 export const findIncident = (data: Data, business: string, incidentDate?: string | null): Incident | null =>
   findMention(data, business, incidentDate)?.incident ?? null;
+
+/** A shop caught in the incident that the text names, as the text writes it. */
+const shopIn = (incident: Incident, text: string): string | undefined =>
+  (incident.shops ?? []).map((n) => new RegExp(`\\b${escaped(n)}\\b`, /^[A-Z]/.test(n) ? "" : "i").exec(text)?.[0]).find(Boolean);
+
+const display = (n: string) => (/^(ikea|lskd|p\.e\. nation)$/.test(n) ? n.toUpperCase().replace("NATION", "Nation") : /\.com|^kikki/.test(n) ? n : n.replace(/(^|\s)[a-z]/g, (c) => c.toUpperCase()));
 
 /** A competitor the question asks about, matched on any capitalised word of its name. */
 function askedAbout<T extends { name: string }>(question: string, competitors: T[]): T | undefined {
@@ -98,7 +137,21 @@ function askedAbout<T extends { name: string }>(question: string, competitors: T
   return competitors.find((c) => (c.name.match(/[A-Za-z]{3,}/g) ?? []).some((w) => !generic.test(w) && named(question, w)));
 }
 
-export function shift(data: Data, business: string, incidentDate: string | null, asOf: string | null, now: Date, question = "") {
+export type Shift = ReturnType<typeof one> & { also?: ReturnType<typeof one>[] };
+
+/** The answer for the business asked about, and for any other recorded ones listed beside it. */
+export function shift(data: Data, business: string, incidentDate: string | null, asOf: string | null, now: Date, question = ""): Shift {
+  const main = one(data, business, incidentDate, asOf, now, question);
+  const found = findMention(data, business, incidentDate);
+  const listed = found && question ? listedWith(data, question, found) : [];
+  if (!listed.length) return main;
+  const also = listed.map((m) => one(data, m.incident.business, null, asOf, now));
+  const answer = [main.answer, ...also.map((a) => `${a.business}: ${a.answer}`)].join(" ");
+  const sources = [...new Set([main, ...also].flatMap((a) => a.sources))];
+  return { ...main, also, answer, brief: answer, sources, source_count: sources.length, confidence: Math.min(main.confidence, ...also.map((a) => a.confidence)) };
+}
+
+function one(data: Data, business: string, incidentDate: string | null, asOf: string | null, now: Date, question = "") {
   const today = sydneyDay(now);
   const cutoff = asOf && asOf < today ? asOf : today;
   const found = findMention(data, business, incidentDate);
@@ -161,6 +214,8 @@ export function shift(data: Data, business: string, incidentDate: string | null,
   const headline = seen.filter((e) => e.phase === "after" && e.linked_to_incident && e.measure);
   // the figure of the company asked about opens the answer, so it is counted below but not quoted again
   const asked = askedAbout(question, competitors);
+  // one that later sources name, but none had by the cut-off, is still answered
+  const early = asked ? undefined : askedAbout(question, incident.competitors);
   const rest = headline.filter((e) => e.id !== asked?.figure);
   const figures = headline.length
     ? [
@@ -187,20 +242,46 @@ export function shift(data: Data, business: string, incidentDate: string | null,
   // an incident for which nothing on spending has been found says so first, then what is known
   const silent = !incident.competitors.length && !headline.length;
   const known = seen.filter((e) => e.phase === "after" && e.linked_to_incident).map(line);
-  const shop = found.shop ? `${found.text} is reported as one of the businesses whose customer data was in the breach at ${incident.business}.` : "";
+  const caught = found.shop ? found.text : shopIn(incident, question);
+  const shop = caught ? `${caught} is reported as one of the businesses whose customer data was in the breach at ${incident.business}.` : "";
+  const { notes, limit } = caveats(question, incident.business);
+  const since = writtenSince(question, today);
+  if (since) {
+    const fresh = seen.filter((e) => e.published > since.date);
+    notes.push(`Published after ${since.date}: ${fresh.length ? `${fresh.length} of the ${seen.length} records (${[...new Set(fresh.map((e) => e.company))].join(", ")})` : "no record"}.`);
+  }
+  if (asksRecovery(question)) {
+    const back = seen.filter((e) => e.recovery).sort((a, b) => a.published.localeCompare(b.published)).at(-1);
+    notes.push(back ? `On recovery: ${line(back)}` : `Whether ${incident.business} has recovered is not in these records.`);
+  }
+  if (incident.shops && asksWhoWasHit(question)) notes.push(`Businesses reported in the breach at ${incident.business}: ${incident.shops.map(display).join(", ")}.`);
+  if (early) notes.push(`${early.name}: gain unknown, no source published by ${cutoff} says it gained because of the incident.`);
+  const known_names = [incident.business, ...incident.aliases, ...(incident.cased ?? []), ...(incident.shops ?? []), ...incident.competitors.flatMap((c) => c.name.match(/[A-Za-z]{3,}/g) ?? []), ...listedWith(data, question, found).map((m) => m.text), ...seen.map((e) => e.company)];
+  for (const o of otherCompanies(question, known_names, STRUCK)) {
+    const note = o.ownIncident ? `${o.name}: its own incident is not in these records, so that part is not answered.` : `${o.name}: no source read here says whether it gained or lost because of this incident.`;
+    notes.push(note);
+    unknown.push(note);
+  }
   const summary = silent
     ? [
+        ...notes,
         shop,
         `Where customer spending went after the ${incident.business} cyber incident of ${incident.incident_date} is unknown: no source read here, published by ${cutoff}, reports lost sales or names a business that gained.`,
         known.length ? `What is published: ${known.join(" ")}` : "",
       ].filter(Boolean).join(" ")
-    : [shop, asked ? describe(asked) : "", figures, ...without.map(describe), detail].filter(Boolean).join(" ");
+    : [...notes, shop, asked ? describe(asked) : "", figures, ...without.map(describe), detail].filter(Boolean).join(" ");
+  // the label is for what was asked: one company's gain is not better known because another's loss is confirmed
+  const strength = (list: Evidence[]) => (list.some((e) => e.basis === "confirmed") ? 0.85 : list.length ? 0.6 : 0);
+  const best = asked
+    ? asked.figure !== "unknown" ? strength(seen.filter((e) => e.id === asked.figure)) : asked.gain_from_incident === "unknown" ? 0 : 0.4
+    : early ? 0 : strength(headline);
+  const label = Math.min(best, limit);
   const sources = [...new Set(seen.map((e) => e.url))];
   const notices = (incident.notices ?? []).filter((n) => n.published <= cutoff);
 
   return {
     ...base,
-    status: headline.length ? "evidence" : "unknown",
+    status: label ? "evidence" : "unknown",
     incident: { id: incident.id, date: incident.incident_date, sector: incident.sector, description: incident.description },
     confirmed: of("confirmed"),
     estimated: of("estimated"),
@@ -214,6 +295,6 @@ export function shift(data: Data, business: string, incidentDate: string | null,
     sources,
     source_count: sources.length,
     brief: summary,
-    confidence: headline.some((e) => e.basis === "confirmed") ? 0.85 : headline.length ? 0.6 : 0,
+    confidence: label,
   };
 }

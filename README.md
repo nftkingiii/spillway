@@ -4,7 +4,7 @@ Spillway combines what several sources say about a question into one cited answe
 
 Two routes sit behind `/research`:
 
-- **Spending shift** (the speciality): a **hand-checked record**, not a crawler. Woolworths, December 2026 (supermarkets) and Medibank, October 2022 (private health insurance, picked as an older case whose figures are in company releases). Yotpo and the shops that used it, Bunnings, NAB and Australia Post (all December 2026) are recorded too, but no spending figure or gainer had been published for any of them on 24 December 2026, and the answer says so. A spending question about another company is answered `unknown`.
+- **Spending shift** (the speciality): a **hand-checked record**, not a crawler. Woolworths, December 2026 (supermarkets) and Medibank, October 2022 (private health insurance, picked as an older case whose figures are in company releases). Yotpo and the shops that used it, Bunnings, NAB, Australia Post and the Department of Home Affairs (all December 2026) and DP World Australia (November 2023) are recorded too, but no spending figure or gainer was found for any of them on 26 December 2026, and the answer says so. A spending question about another company is answered `unknown`.
 - **General research**: everything else, described below.
 
 A question goes to the records when it is about a recorded company's lost or gained customers, spending or sales and mentions the incident or a recorded competitor; when it asks the same of another named company after a cyber incident; or when it uses `as_of`, `incident_date` or `business`. Mentioning a recorded company in any other context goes to general research.
@@ -46,7 +46,7 @@ $env:PORT = "8080"; npm start
 
 `PORT` and `HOST` set the listen address; `SPILLWAY_LIMIT_PER_MINUTE` (default 240) the per-IP limit. `spillway.yaml` is served at `/spillway.yaml`; its `base_url` and `id` are placeholders to set at registration.
 
-The tests use made-up fixtures and no network. `npm run verify` refetches every page cited by the incident records and checks each quote is still there word for word. It needs `pdftotext` for the two PDF releases. On 24 December 2026 every quote passed except the ABS one, whose page could not be fetched that day.
+The tests use made-up fixtures and no network. `npm run verify` refetches every page cited by the incident records and checks each quote is still there word for word. It needs `pdftotext` for the two PDF releases. On 26 December 2026 every quote passed except the ABS one, whose page answered 503 that day.
 
 ## Endpoints
 
@@ -66,7 +66,9 @@ The tests use made-up fixtures and no network. `npm run verify` refetches every 
 - `competitors[].gain_from_incident` says whether a source says the company gained; `figure` says whether anyone has put a number on that company.
 - `linked_to_incident: false` marks a published figure whose source does not connect it to the incident (nib's growth is the example). It is never counted as a gain.
 - Figures with different periods or measures are never subtracted from one another.
-- `confidence` is a fixed label: 0.85 with a confirmed figure, 0.6 with estimates only, 0 when unknown. It is not a probability.
+- `confidence` is a fixed label for what was asked: 0.85 with a confirmed figure, 0.6 with estimates only, 0.4 when a source says a company gained but gives no figure, or when the question wants a forecast, a share or a cause no source gives, 0 when unknown. It is not a probability.
+- A date can be written in words ("as of 14 December 2026"); day comes first in 14/12/2026.
+- Recorded businesses listed together are all answered: the others are in `also`, and `confidence` is the lowest of them. A company named with no record is said to have none.
 
 ## Spending-shift examples (run 23 December 2026 UTC)
 
@@ -108,7 +110,7 @@ Only short sentences are quoted, each with its link. The user agent is `spillway
 | Source | Used for | Licence and terms |
 |---|---|---|
 | Medibank and nib results releases | company figures | copyright the company; short quotes with attribution and link |
-| ABC News, BleepingComputer, The Nightly, SmartCompany, HortiDaily, Just Food, InDaily, The Motley Fool Australia; Yotpo, NAB, Australia Post and Wesfarmers notices | company statements and analyst views as reported | copyright the publisher; one or two sentences quoted with attribution and link. Check before any commercial use |
+| ABC News, BleepingComputer, The Nightly, SmartCompany, HortiDaily, Just Food, InDaily, The Motley Fool Australia, Al Jazeera, Region Canberra; Yotpo, NAB, Australia Post, Wesfarmers and DP World notices | company statements and analyst views as reported | copyright the publisher; one or two sentences quoted with attribution and link. Check before any commercial use |
 | [ABS Monthly Household Spending Indicator](https://www.abs.gov.au/statistics/economy/finance/monthly-household-spending-indicator/latest-release) | industry-wide baseline | CC BY 4.0 |
 
 Tried and not used: `data.api.abs.gov.au` (503); ABS Retail Trade (ceased after June 2025); woolworthsgroup.com.au, the ACCC site, the RBA CSV tables and Market Index (403 to automated requests, not worked around); GDELT (rate limited).
@@ -129,10 +131,11 @@ General research:
 
 Spending-shift records:
 
-- Coverage is six incidents, four of them with no spending figure. Adding one means adding quotes to `data/incidents.json` and running `npm run verify`.
+- Coverage is eight incidents, six of them with no spending figure. Adding one means adding quotes to `data/incidents.json` and running `npm run verify`.
 - Records go stale. Woolworths is still unfolding; `checked_on` says when they were last read.
 - The Woolworths and Coles statements are quoted **from press reports**, not from the ASX documents themselves, which could not be fetched. Replace them with the filings when possible.
-- Analyst views come from one analyst in one ABC article.
+- Analyst views come from one analyst in one ABC article. A UBS estimate exists but no readable page carrying it was found, so it is not recorded.
+- Drakes' 25 per cent is its director's count of shoppers in its stores, not sales.
 - No official statistic covering the incident exists until 9 February 2027, and ABS does not split spending by company.
 - `verify` proves the words are on the page, not that the page is right.
 - Not deployed or registered, and not run against the network's scorer.

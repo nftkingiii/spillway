@@ -32,10 +32,11 @@ test("as_of hides later information, including who the competitors turned out to
   const out = await ask("/shift", { business: "Woolworths", as_of: "2026-12-16" });
   const text = JSON.stringify(out);
   assert.ok(!text.includes("$360 million") && !text.includes("Aldi"));
-  assert.deepEqual(out.competitors.map((c: any) => c.name), ["Coles", "Independent greengrocers"]);
+  assert.deepEqual(out.competitors.map((c: any) => c.name), ["Coles", "Drakes", "Independent greengrocers"]);
   assert.equal(out.competitors[0].gain_from_incident, "unknown");
-  assert.equal(out.competitors[1].gain_from_incident, "reported");
-  assert.equal(out.competitors[1].figure, "unknown");
+  assert.equal(out.competitors[1].figure, "drakes-uptick");
+  assert.equal(out.competitors[2].gain_from_incident, "reported");
+  assert.equal(out.competitors[2].figure, "unknown");
   assert.match(out.answer, /\$180 million/);
   const before = await ask("/shift", { business: "Woolworths", as_of: "2026-12-01" });
   assert.equal(before.status, "unknown");
@@ -76,7 +77,7 @@ test("a question about one company is answered about that company first", async 
 const after = (name: string) => `Where did customer spending go after the ${name} cyber incident?`;
 
 test("the four cases with no spending figure say so and name no one who gained", async () => {
-  for (const [name, id] of [["Yotpo", "yotpo-2026-12"], ["Bunnings", "bunnings-2026-12"], ["NAB", "nab-2026-12"], ["National Australia Bank", "nab-2026-12"], ["Australia Post", "auspost-2026-12"]]) {
+  for (const [name, id] of [["Yotpo", "yotpo-2026-12"], ["Bunnings", "bunnings-2026-12"], ["NAB", "nab-2026-12"], ["National Australia Bank", "nab-2026-12"], ["Australia Post", "auspost-2026-12"], ["DP World Australia", "dpworld-2023-11"], ["Department of Home Affairs", "home-affairs-2026-12"]]) {
     const out = await ask("/research", { question: after(name!) });
     assert.equal(out.incident.id, id, name);
     assert.match(out.answer, /^Where customer spending went after .* is unknown/, name);
@@ -133,13 +134,13 @@ test("only the business and its recorded competitors carry confirmed or estimate
 
 test("each figure carries its own label, and the answer does not open as if all were confirmed", async () => {
   const { answer } = await ask("/shift", { business: "Woolworths" });
-  assert.match(answer, /^Published figures: 1 confirmed, 3 estimated\. Woolworths: "[^"]*\$180 million[^"]*" \([^)]*; confirmed by the company\)\./);
+  assert.match(answer, /^Published figures: 2 confirmed, 4 estimated\. Woolworths: "[^"]*\$180 million[^"]*" \([^)]*; confirmed by the company\)\./);
   assert.match(answer, /Coles: "[^"]*\$360 million[^"]*" \([^)]*; estimated by Coles itself\)\./);
 });
 
 test("the figure of the company asked about is quoted once, with its label, and still counted", async () => {
   const { answer } = await ask("/shift", { question: "How did Coles' sales change during the December 2026 Woolworths cyber attack?", business: "Woolworths" });
-  assert.match(answer, /^Coles: gain estimated\. "[^"]*\$360 million[^"]*" \([^)]*; estimated by Coles itself\)\. Published figures, including this one: 1 confirmed, 3 estimated\. Woolworths: /);
+  assert.match(answer, /^Coles: gain estimated\. "[^"]*\$360 million[^"]*" \([^)]*; estimated by Coles itself\)\. Published figures, including this one: 2 confirmed, 4 estimated\. Woolworths: /);
   assert.equal(answer.split("$360 million").length, 2);
 });
 

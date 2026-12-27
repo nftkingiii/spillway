@@ -1,7 +1,8 @@
+import { writtenAsOf } from "./ask.ts";
 import { createModel } from "./gemini.ts";
 import { createResearch, type Research } from "./research/index.ts";
 import { isSpendingShift } from "./route.ts";
-import { shift, type Data } from "./shift.ts";
+import { shift, sydneyDay, type Data } from "./shift.ts";
 
 export type Reply = { status: number; body: unknown };
 
@@ -44,7 +45,7 @@ export function createApp(data: Data, now: () => Date = () => new Date(), resear
 
     const given = query.get("as_of");
     if (given && !day(given)) return { status: 400, body: { error: "bad_date", message: "as_of must be YYYY-MM-DD" } };
-    const asOf = day(given) ?? day(/\bas of (\d{4}-\d{2}-\d{2})/i.exec(question)?.[1]);
+    const asOf = day(given) ?? writtenAsOf(question, sydneyDay(now()))?.date ?? null;
     const incidentDate = day(query.get("incident_date"));
 
     return { status: 200, body: { question, ...shift(data, question, incidentDate, asOf, now(), question) } };

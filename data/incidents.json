@@ -1,5 +1,5 @@
 {
-  "checked_on": "2026-12-24",
+  "checked_on": "2026-12-26",
   "incidents": [
     {
       "id": "woolworths-2026-12",
@@ -35,6 +35,13 @@
           "ticker": "MTS",
           "named_by": [
             "independents-benefit"
+          ]
+        },
+        {
+          "name": "Drakes",
+          "ticker": null,
+          "named_by": [
+            "drakes-uptick"
           ]
         },
         {
@@ -99,12 +106,24 @@
           "phase": "after",
           "basis": "confirmed",
           "linked_to_incident": true,
+          "published": "2026-12-14",
+          "publisher": "ABC News, reporting the Woolworths ASX notice of 14 December",
+          "source_type": "press_report_of_company_statement",
+          "url": "https://www.abc.net.au/news/2026-12-14/asx-markets-business-live-news/107494624",
+          "quote": "Woolworths says its sales have taken a hit of approximately $180 million so far",
+          "measure": "Group sales lost, 8 to 13 December"
+        },
+        {
+          "id": "wow-food-140",
+          "company": "Woolworths",
+          "phase": "after",
+          "basis": "statement",
+          "linked_to_incident": true,
           "published": "2026-12-15",
           "publisher": "BleepingComputer, quoting the Woolworths ASX notice of 14 December",
           "source_type": "press_quote_of_company_statement",
           "url": "https://www.bleepingcomputer.com/news/security/woolworths-reports-180-million-sales-loss-after-cyberattacks/",
-          "quote": "Group sales to 13 December have been negatively impacted by approximately $180 million with an impact of approximately $140 million in Australian Food",
-          "measure": "Group sales lost, 8 to 13 December"
+          "quote": "Group sales to 13 December have been negatively impacted by approximately $180 million with an impact of approximately $140 million in Australian Food"
         },
         {
           "id": "wow-further",
@@ -157,6 +176,46 @@
           "quote": "For every week there's close to $200 million of lost sales that Woolworths is experiencing.",
           "measure": "Sales lost per week",
           "estimated_by": "Craig Woolford, MST Marquee"
+        },
+        {
+          "id": "wow-fy",
+          "company": "Woolworths",
+          "phase": "after",
+          "basis": "estimated",
+          "linked_to_incident": true,
+          "published": "2026-12-23",
+          "publisher": "ABC News, reporting MST Marquee analyst Craig Woolford",
+          "source_type": "analyst_in_press",
+          "url": "https://www.abc.net.au/news/2026-12-23/coles-sales-boost-as-woolworths-struggles-to-recover/107527820",
+          "quote": "with Woolworths’ cyber disruption set to last through to the end of January 2027, the fiscal-year loss could be $1.6 billion.",
+          "measure": "Possible loss for the fiscal year if the disruption lasts to the end of January 2027",
+          "estimated_by": "Craig Woolford, MST Marquee"
+        },
+        {
+          "id": "wow-offline",
+          "company": "Woolworths",
+          "phase": "after",
+          "basis": "statement",
+          "linked_to_incident": true,
+          "published": "2026-12-23",
+          "publisher": "ABC News",
+          "source_type": "press_report",
+          "url": "https://www.abc.net.au/news/2026-12-23/coles-sales-boost-as-woolworths-struggles-to-recover/107527820",
+          "quote": "online shopping platform has been offline since December 8, and the retailer says it will remain inaccessible through the busy Christmas holiday period and into 2027",
+          "recovery": true
+        },
+        {
+          "id": "drakes-uptick",
+          "company": "Drakes",
+          "phase": "after",
+          "basis": "confirmed",
+          "linked_to_incident": true,
+          "published": "2026-12-14",
+          "publisher": "InDaily, reporting Drakes director JP Drake",
+          "source_type": "press_report_of_company_statement",
+          "url": "https://www.indailysa.com.au/news/just-in/2026/12/14/sa-supermarkets-seeing-big-uptick-in-customers-as-woolworths-suffers",
+          "quote": "had seen a 25 per cent uptick in people shopping in their aisles following the cyberattack on Woolworths on Tuesday last week, while online sales are double usual figures.",
+          "measure": "Shoppers in Drakes stores (SA and Queensland), not sales value"
         },
         {
           "id": "coles-15pc",
@@ -587,7 +646,8 @@
           "publisher": "NAB",
           "source_type": "company_release",
           "url": "https://www.nab.com.au/news/nab-updates/service-disruption-update",
-          "quote": "The disruption has now been resolved and services have been restored."
+          "quote": "The disruption has now been resolved and services have been restored.",
+          "recovery": true
         },
         {
           "id": "nab-locked-out",
@@ -654,6 +714,113 @@
           "source_type": "press_report",
           "url": "https://www.smartcompany.com.au/retail/small-retailers-seek-answers-australia-post-customer-data-breach/",
           "quote": "the incident had given him “even less faith” in the postal service."
+        }
+      ],
+      "pending": []
+    },
+    {
+      "id": "home-affairs-2026-12",
+      "business": "Department of Home Affairs",
+      "aliases": [
+        "department of home affairs",
+        "home affairs department",
+        "home affairs"
+      ],
+      "ticker": null,
+      "sector": "federal government",
+      "incident_date": "2026-12-20",
+      "description": "Cyber incident involving a public-facing system of the Department of Home Affairs, disclosed on 20 December 2026; some online forms and portals were taken offline.",
+      "competitors": [],
+      "evidence": [
+        {
+          "id": "ha-services",
+          "company": "Department of Home Affairs",
+          "phase": "after",
+          "basis": "statement",
+          "linked_to_incident": true,
+          "published": "2026-12-20",
+          "publisher": "Al Jazeera, quoting the department",
+          "source_type": "press_quote_of_company_statement",
+          "url": "https://aljazeera.com/news/2026/12/20/cyberattack-hits-australias-home-affairs-department",
+          "quote": "the department has taken some online forms and portals offline while investigations continue."
+        },
+        {
+          "id": "ha-system",
+          "company": "Department of Home Affairs",
+          "phase": "after",
+          "basis": "statement",
+          "linked_to_incident": true,
+          "published": "2026-12-22",
+          "publisher": "Region Canberra, quoting the department",
+          "source_type": "press_quote_of_company_statement",
+          "url": "https://region.com.au/home-affairs-hacked-while-monitoring-cyber-security-across-the-country/1026326/",
+          "quote": "a public-facing system that supports a discrete business function and is not part of its core operational systems"
+        }
+      ],
+      "pending": []
+    },
+    {
+      "id": "dpworld-2023-11",
+      "business": "DP World Australia",
+      "aliases": [
+        "dp world australia",
+        "dp world",
+        "dpworld"
+      ],
+      "ticker": null,
+      "sector": "ports and container freight",
+      "incident_date": "2023-11-10",
+      "description": "Unauthorised access led DP World Australia to disconnect its network, halting land-side operations at its container terminals from 10 to 13 November 2023.",
+      "competitors": [],
+      "evidence": [
+        {
+          "id": "dpw-landside",
+          "company": "DP World Australia",
+          "phase": "after",
+          "basis": "statement",
+          "linked_to_incident": true,
+          "published": "2023-11-28",
+          "publisher": "DP World",
+          "source_type": "company_release",
+          "url": "https://www.dpworld.com/australia/news/releases/media-statement-update-on-cybersecurity-incident/",
+          "quote": "While this impacted land-side port operations it also successfully contained the incident."
+        },
+        {
+          "id": "dpw-backlog",
+          "company": "DP World Australia",
+          "phase": "after",
+          "basis": "statement",
+          "linked_to_incident": true,
+          "published": "2023-11-28",
+          "publisher": "DP World",
+          "source_type": "company_release",
+          "url": "https://www.dpworld.com/australia/news/releases/media-statement-update-on-cybersecurity-incident/",
+          "quote": "DP World Australia has cleared 100% of the backlog, comprising some 30,137 containers."
+        },
+        {
+          "id": "dpw-normal",
+          "company": "DP World Australia",
+          "phase": "after",
+          "basis": "statement",
+          "linked_to_incident": true,
+          "published": "2023-11-29",
+          "publisher": "BleepingComputer, reporting a DP World Australia statement",
+          "source_type": "press_report_of_company_statement",
+          "url": "https://www.bleepingcomputer.com/news/security/dp-world-confirms-data-stolen-in-cyberattack-no-ransomware-used/",
+          "quote": "port operations resumed on November 13 and returned to normal status on November 17.",
+          "recovery": true
+        },
+        {
+          "id": "dpw-goods",
+          "company": "Importers and exporters of time-sensitive goods",
+          "phase": "after",
+          "basis": "statement",
+          "linked_to_incident": true,
+          "published": "2023-11-14",
+          "publisher": "BleepingComputer",
+          "source_type": "press_report",
+          "url": "https://www.bleepingcomputer.com/news/security/dp-world-cyberattack-blocks-thousands-of-containers-in-ports/",
+          "quote": "many of the stranded containers hold time-sensitive goods such as blood plasma, wagyu beef, and lobsters."
         }
       ],
       "pending": []
