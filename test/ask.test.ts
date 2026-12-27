@@ -179,3 +179,52 @@ test("two companies' own figures are each given alone", async () => {
   assert.match(out.answer, /Medibank's own published figures: 1 confirmed, 0 estimated/);
   assert.doesNotMatch(out.answer, /Drakes|Woolford|nib/);
 });
+
+const PAD = "Give each figure with its status, its source link and the date it was published, keep the loss of one company apart from the gain of another, and say unknown where nobody has published a number. ";
+
+test("a long or many-lined incident question still reads the records", async () => {
+  const q = "Where did customer spending go after the Woolworths cyber attack of December 2026?";
+  for (const long of [
+    `${q} ${PAD.repeat(3)}`,
+    `${q}\nThanks`,
+    `${q}\n\nReturn:\n1. the figure\n2. the source URL\n3. the date\n4. status (confirmed, estimate or unknown)`,
+    `Return for each figure:\n- status\n- source\n- date\n\n${q}`,
+    `We are building an incident dashboard for enterprises and will call several miners over the next week. Woolworths was hit by a cyber attack on 8 December 2026 and took online shopping offline. ${"Our users are finance teams in Sydney. ".repeat(10)}Who gained its customers, and how much?`,
+    `${q}\nDo not make forecasts.\n${PAD.repeat(2)}`,
+  ]) {
+    const out = await ask(long);
+    assert.equal(out.incident?.id, "woolworths-2026-12", long);
+    assert.match(out.answer, /^Published figures: 2 confirmed, 4 estimated\./, long);
+    assert.equal(out.confidence, 0.85, long);
+    assert.equal(out.question, long.trim());
+  }
+});
+
+test("a date or an own-figures request late in a long question still counts", async () => {
+  const dated = await ask(`Where did customer spending go after the Woolworths cyber attack? ${PAD.repeat(3)}Answer as of 14 December 2026.`);
+  assert.equal(dated.as_of, "2026-12-14");
+  assert.doesNotMatch(dated.answer, /360 million/);
+  const own = await ask(`${"We will call this miner through Telegraph and post the receipt. ".repeat(9)}What has Woolworths itself published as lost sales from its cyber attack? List each figure with its source.`);
+  assert.equal(own.scope, "Woolworths: own published figures only");
+  assert.equal(own.confidence, 0.85);
+});
+
+test("long questions about something else, and supplied findings, stay with general research", async () => {
+  for (const q of [
+    `What do studies say about how data breaches like Medibank's affect customer trust? ${PAD.repeat(3)}`,
+    `After the Woolworths cyber attack, customers moved to rivals. ${"Some context. ".repeat(40)}What do studies say about trust after a breach?`,
+    `Synthesise these findings about the Woolworths cyber attack:\n1. Woolworths lost $180 million in sales.\n2. Coles gained $360 million in sales.\n3. Drakes saw 25% more shoppers.`,
+    "1. Woolworths sales fell after the cyber attack.\n2. Coles sales rose by $360 million.\n3. Aldi sales rose.",
+    `How large is Woolworths' share of the Australian supermarket sector? ${PAD.repeat(3)}`,
+    `Does coffee affect heart health? ${"Some context. ".repeat(300)}`,
+    `Summarize what the latest studies say about coffee's effect on heart health.\nKeep it short.`,
+  ])
+    assert.equal((await ask(q)).general, true, q);
+});
+
+test("words about the reply are not companies or part of the question", async () => {
+  const task = await ask("Incident: Medibank data breach, October 2022.\nTask: determine whether customers left and which insurers picked them up.\nOutput: JSON with figure, status, source, date.");
+  assert.match(task.answer, /^Published figures: 1 confirmed/);
+  const own = await ask("What has Woolworths itself published as lost sales from its cyber attack? List each figure separately.\nTell me where you fall short.");
+  assert.equal(own.scope, "Woolworths: own published figures only");
+});

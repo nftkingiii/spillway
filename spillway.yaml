@@ -10,7 +10,7 @@ description: >
   PubMed, Crossref, arXiv and Wikipedia (OpenAlex as a backup), or the text a question supplies itself. A language
   model (Google Gemini) may read the retrieved passages and write the answer; its quotes are checked against the
   source, and it falls back to rules. Speciality: where customer spending moves after a company's cyber incident,
-  from hand-checked records.
+  from hand-checked records that keep confirmed figures, estimates and unknowns apart and can be read as of a past date.
 base_url: http://localhost:8080
 
 rate_limit_per_sec: 2
@@ -41,8 +41,11 @@ limitations:
     message: A source that is slow or down is left out and the answer says so.
   - code: SPENDING_SHIFT_COVERAGE
     message: >
-      Spending-shift questions are answered only from the records at /incidents (Woolworths December 2026, Medibank
-      October 2022); other companies answer unknown.
+      Spending-shift questions are answered only from the records listed at /incidents: Woolworths, Yotpo and the shops
+      using it, Bunnings, NAB, Australia Post and the Department of Home Affairs (all December 2026), DP World Australia
+      (November 2023) and Medibank (October 2022). Only Woolworths and Medibank have published figures; the others answer
+      unknown and quote what has been said. Any other company answers unknown. Records are updated by hand, so a figure
+      published in the last few days may be missing. No forecasts are made.
 
 endpoints:
   - path: /research
@@ -51,8 +54,9 @@ endpoints:
     description: >
       RESEARCH_SYNTHESIS_GENERAL. Synthesises what several sources say about a question into one cited answer, for
       example "Summarize what the latest studies say about coffee's effect on heart health." A question may also supply
-      its own findings to synthesise. Questions about where customer spending went after a company's cyber incident are
-      answered from checked records.
+      its own findings to synthesise. Questions about where customer spending went after a company's cyber incident, who
+      gained or lost, or what a company itself published about it, are answered from checked records, each figure with
+      its status, source and date. Write "as of 14 December 2026" in the question to leave out anything published later.
     intents: [RESEARCH_SYNTHESIS_GENERAL]
     params:
       query:
@@ -60,14 +64,14 @@ endpoints:
           - name: question
             type: string
             intents: ["*"]
-            description: The research question, optionally with the text to synthesise.
+            description: "The whole request verbatim: every company, date, 'as of' date, figure and condition, and any text or findings it supplies. Never shortened or summarised."
 
 input_schema:
   type: object
   properties:
     question:
       type: string
-      description: The question to research.
+      description: The whole request verbatim, never shortened.
 
 output_schema:
   type: object
@@ -101,6 +105,10 @@ output_schema:
       description: Spending-shift answers only, with the fields below.
     as_of:
       type: string
+      description: The date the answer is read at; nothing published later is used.
+    scope:
+      type: string
+      description: Present when only a company's own published figures were asked for.
     incident:
       type: object
     confirmed:
@@ -115,6 +123,9 @@ output_schema:
       type: array
     unknown:
       type: array
+    also:
+      type: array
+      description: The same fields for other recorded companies listed in the question.
 
 semantics:
   signal_mapping:
@@ -128,7 +139,7 @@ intent_mapping:
   RESEARCH_SYNTHESIS_GENERAL:
     endpoint: /research
     input:
-      question: { from: question }
+      question: { from: question, how: "The whole request verbatim: every company, date, 'as of' date, figure and condition, and any text or findings it supplies. Never shorten or summarise it." }
     output:
       answer: { path: answer }
       source_count: { path: source_count }

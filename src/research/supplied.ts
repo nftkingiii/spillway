@@ -10,6 +10,18 @@ export interface Supplied {
 const MARKER = /^\s*(?:[-*\u2022]|\(?\d{1,2}[.)]|\[\d{1,2}\]|(?:source|study|finding|line|item|report|paper|trial)\s+[A-Z0-9]{1,3}\s*[:.)-])\s*/i;
 const ASKS = /\b(synthesi[sz]e|summari[sz]e|combine|reconcile|compare|consolidate|integrate|analy[sz]e|review|what (do|can)|given|based on|using|from)\b[^\n]{0,160}\b(findings?|sources?|lines?|notes?|statements?|reports?|data|results?|text|passages?|excerpts?|observations?|following|these|below|studies|figures)\b/i;
 
+/** A list line that says what the answer should hold ("the source and its date"), not a finding. */
+const WANTED = /^(?:the|an?|each|any|all|its|their|list|give|show|state|include|return|use|keep|say|name|cite|quote|separate|label|mark|do not|don't|never|only|for each|format|figures?|status|sources?|dates?|links?|urls?|confidence|who|what|which|how|where|when|whether|if|please|answer)\b/i;
+
+/** Whether the text brings findings of its own to combine, rather than a question with a list of what to return. */
+export function bringsMaterial(question: string): boolean {
+  const supplied = readSupplied(question);
+  if (!supplied) return false;
+  const wanted = supplied.items.filter((l) => WANTED.test(l) && !/[$€£]\s?\d|\d\s?(?:%|per ?cent|million|billion)/i.test(l)).length;
+  if (wanted > supplied.items.length / 2) return false;
+  return ASKS.test(supplied.ask) || !/\?|\b(where|who|what|which|how|did|does|has)\b/i.test(supplied.ask);
+}
+
 export function readSupplied(question: string): Supplied | null {
   const text = question.trim();
   let lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);

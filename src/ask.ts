@@ -45,8 +45,12 @@ export const asksWhoWasHit = (q: string) => /\b(which|what|who|list|how many)\b.
 export const asksSharePrice = (q: string) => /\b(share prices?|stocks?|stock prices?|shares|financial markets?|stock market)\b/i.test(q);
 const asksSpending = (q: string) => /\b(spend\w*|sales|revenue|customers?|shoppers?|demand)\b/i.test(q);
 
+/** The question without what it says to leave out: "not analyst estimates" and "do not forecast" ask for neither. */
+const wantedOnly = (q: string) => q.replace(/\b(not|don['’]t|never|without|excluding|exclude|rather than|instead of|separately from|leave out|ignor(e|ing))\b[^.?!;]*/gi, "");
+
 /** What the question asks for that the records cannot give, said before the figures; `limit` is the most the label can be. */
-export function caveats(question: string, business: string): { notes: string[]; limit: number } {
+export function caveats(text: string, business: string): { notes: string[]; limit: number } {
+  const question = wantedOnly(text);
   const notes: string[] = [];
   let limit = 1;
   const add = (note: string, most: number) => {
@@ -71,9 +75,8 @@ const FIGURE = "(?:loss(?:es)?|sales|figures?|numbers?|estimates?|gains?|costs?|
  * "Coles' own estimate"); empty when it also asks about anyone else. `first` is the business the incident happened to.
  */
 export function asksOwnFigures(question: string, companies: { name: string; words: string[] }[], first: string, struck: RegExp): string[] {
-  // "not analyst estimates" asks for fewer figures, not for the analysts'
-  const wanted = question.replace(/\b(not|without|excluding|exclude|rather than|instead of|separately from|leave out|ignor(e|ing))\b[^.?!;]*/gi, "");
-  if (/\b(where|who(?!\s+(?:estimat|said|publish|report|confirm|made|gave|put))|whom|competitors?|rivals?|alternatives?|analysts?|others|beneficiar\w+|industr(?:y|ies))\b/i.test(wanted)) return [];
+  const wanted = wantedOnly(question);
+  if (/\b(where(?!\s+(?:you|it falls|nobody|no one|possible))|who(?!\s+(?:estimat|said|publish|report|confirm|made|gave|put))|whom|competitors?|rivals?|alternatives?|analysts?|others|beneficiar\w+|industr(?:y|ies))\b/i.test(wanted)) return [];
   const named = companies.map(({ name, words }) => {
     const n = `\\b(?:${words.map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?:\\s+(?:group|limited|ltd|private|supermarkets))*`;
     const has = (p: string) => new RegExp(p, "i").test(question);
@@ -94,7 +97,7 @@ export function asksOwnFigures(question: string, companies: { name: string; word
 }
 
 const ORDINARY = new Set(
-  "Australia Australian Australians Christmas Boxing Day New Year Black Friday ASX ABS ABC UK US USA Britain London Sydney Melbourne Brisbane Perth Adelaide Queensland Victoria NSW WA SA State States United Kingdom Zealand January February March April May June July August September October November December Jan Feb Mar Apr Jun Jul Aug Sep Sept Oct Nov Dec Mon Tue Tues Wed Thu Thur Thurs Fri Sat Sun Monday Tuesday Wednesday Thursday Friday Saturday Sunday I AUD USD DDoS DDOS IT AI Q1 Q2 Q3 Q4 FY26 FY27 The A An And Or In Of For Which What Who Where When Why How Did Do Does Has Have Is Are Was Were Will Can Could Please Answer Give Show List Estimate Confirm Explain Tell Compare Summarise Summarize Group Limited Ltd Private Warehouse Supermarkets Department Telegraph Spillway".split(" "),
+  "Australia Australian Australians Christmas Boxing Day New Year Black Friday ASX ABS ABC UK US USA Britain London Sydney Melbourne Brisbane Perth Adelaide Queensland Victoria NSW WA SA State States United Kingdom Zealand January February March April May June July August September October November December Jan Feb Mar Apr Jun Jul Aug Sep Sept Oct Nov Dec Mon Tue Tues Wed Thu Thur Thurs Fri Sat Sun Monday Tuesday Wednesday Thursday Friday Saturday Sunday I AUD USD DDoS DDOS IT AI Q1 Q2 Q3 Q4 FY26 FY27 The A An And Or In Of For Which What Who Where When Why How Did Do Does Has Have Is Are Was Were Will Can Could Please Answer Give Show List Estimate Confirm Explain Tell Compare Summarise Summarize Group Limited Ltd Private Warehouse Supermarkets Department Telegraph Spillway Cascade JSON CSV URL URLs API PDF HTML Markdown".split(" "),
 );
 
 /** Companies the question names that are not in `known`, and whether each is named as having had an incident itself. */

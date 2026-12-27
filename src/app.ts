@@ -1,7 +1,7 @@
 import { writtenAsOf } from "./ask.ts";
 import { createModel } from "./gemini.ts";
 import { createResearch, type Research } from "./research/index.ts";
-import { isSpendingShift } from "./route.ts";
+import { focus, isSpendingShift } from "./route.ts";
 import { shift, sydneyDay, type Data } from "./shift.ts";
 
 export type Reply = { status: number; body: unknown };
@@ -37,7 +37,7 @@ export function createApp(data: Data, now: () => Date = () => new Date(), resear
 
     const full = (query.get("question") ?? query.get("business") ?? query.get("query") ?? "").trim();
     if (path === "/research" && full.length > MAX_QUESTION) return { status: 400, body: { error: "question_too_long", message: `question is read up to ${MAX_QUESTION} characters` } };
-    const question = full.slice(0, 500);
+    const question = full.slice(0, MAX_QUESTION);
     if (!question) return { status: 400, body: { error: "missing_param", message: path === "/shift" ? "business is required" : "question is required" } };
 
     // /research is general; a spending-shift question, or one using the incident records' own parameters, reads them
@@ -46,8 +46,9 @@ export function createApp(data: Data, now: () => Date = () => new Date(), resear
     const given = query.get("as_of");
     if (given && !day(given)) return { status: 400, body: { error: "bad_date", message: "as_of must be YYYY-MM-DD" } };
     const asOf = day(given) ?? writtenAsOf(question, sydneyDay(now()))?.date ?? null;
+    const asked = focus(data, question) || question;
     const incidentDate = day(query.get("incident_date"));
 
-    return { status: 200, body: { question, ...shift(data, question, incidentDate, asOf, now(), question) } };
+    return { status: 200, body: { question, ...shift(data, asked, incidentDate, asOf, now(), asked) } };
   };
 }

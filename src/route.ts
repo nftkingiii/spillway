@@ -1,4 +1,5 @@
 import { asksRecovery, asksSharePrice, asksWhoWasHit, writtenAsOf } from "./ask.ts";
+import { bringsMaterial } from "./research/supplied.ts";
 import { mention, type Data } from "./shift.ts";
 
 const CYBER = /\b(cyber[- ]?\w*|hack(s|ed|ing|ers?)?|data (breach|leak|theft)|breach|ransomware|outage|ddos|disruption|attack|incident|(data|details|information|records)\b.{0,20}\b(exposed|leaked|stolen|taken|accessed|compromised))\b/i;
@@ -7,10 +8,31 @@ const RESEARCH = /\b(stud(y|ies)|research|literature|meta-analys\w+|in general|o
 
 const named = (text: string, word: string) => new RegExp(`\\b${word}\\b`, "i").test(text);
 
+const SHORT = 500;
+const REQUEST = /\?["')\]]?$|^(?:and |also |so |then |now |please |can you |could you |i (?:want|need|would like)|i['’]d like )*\s*(?:where|who|what|which|how|when|did|does|do|has|have|is|are|was|were|list|give|show|tell|find|estimate|explain|compare|trace|identify|name|quantify|separate|report|return|settle|want|to know)\b/i;
+
+/**
+ * The part of a long or many-lined message that is the question: its requests, after the lines that name a recorded
+ * incident. A short one-line question is returned as it is.
+ */
+export function focus(data: Data, text: string): string {
+  const whole = text.trim();
+  if (whole.length <= SHORT && !/\n/.test(whole)) return whole;
+  const lines = whole
+    .split(/\n+|(?<=[.?!])\s+(?=[A-Z0-9"'(])/)
+    .map((l) => l.replace(/^\s*(?:[-*\u2022]|\(?\d{1,2}[.)](?=\s)|\[\d{1,2}\])\s*/, "").trim())
+    .filter(Boolean);
+  const asks = lines.filter((l) => REQUEST.test(l));
+  if (!asks.length) return whole.length <= SHORT ? lines.join(" ") : "";
+  const naming = (l: string) => data.incidents.some((i) => mention(i, l));
+  const context = asks.some(naming) ? [] : lines.filter((l) => !asks.includes(l) && naming(l) && CYBER.test(l)).slice(0, 3);
+  return [...context, ...asks].map((l) => (/[.?!:]$/.test(l) ? l : `${l}.`)).join(" ");
+}
+
 /** Whether a question is the speciality: where customer spending went after one company's cyber incident. */
 export function isSpendingShift(data: Data, question: string): boolean {
-  const q = question.trim();
-  if (q.length > 500 || RESEARCH.test(q) || /\n/.test(q)) return false;
+  const q = focus(data, question);
+  if (!q || RESEARCH.test(q) || (q !== question.trim() && bringsMaterial(question))) return false;
   const business = data.incidents.find((i) => mention(i, q));
   const itself = data.incidents.some((i) => mention(i, q)?.shop === false);
   if (itself) {
