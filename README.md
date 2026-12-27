@@ -46,7 +46,7 @@ $env:PORT = "8080"; npm start
 
 `PORT` and `HOST` set the listen address; `SPILLWAY_LIMIT_PER_MINUTE` (default 240) the per-IP limit. `spillway.yaml` is served at `/spillway.yaml`; its `base_url` and `id` are placeholders to set at registration.
 
-The tests use made-up fixtures and no network. `npm run verify` refetches every page cited by the incident records and checks each quote is still there word for word. It needs `pdftotext` for the two PDF releases. On 26 December 2026 every quote passed except the ABS one, whose page answered 503 that day.
+The tests use made-up fixtures and no network. `npm run verify` refetches every page cited by the incident records and checks each quote is still there word for word. It needs `pdftotext` for the two PDF releases. On 27 December 2026 every quote passed except the ABS one, whose page answered 503 that day.
 
 ## Endpoints
 
@@ -62,6 +62,8 @@ The tests use made-up fixtures and no network. `npm run verify` refetches every 
 - `confirmed`: a figure reported for what has happened.
 - `estimated`: anyone's estimate or forecast, with `estimated_by`. Coles' own $360 million is here, because Coles calls it an estimate.
 - `statements`: words with no figure.
+- `part_of`: set on a figure that is already inside another one, such as the $140 million in Australian Food inside Woolworths' $180 million. It is quoted, never counted or added twice.
+- `scope`: present when the question asks only for a company's own figures ("What has Woolworths itself published?"). Then only that company's confirmed figures, its own estimates and its statements are returned; a company with none says so.
 - `unknown`: what nobody has published.
 - `competitors[].gain_from_incident` says whether a source says the company gained; `figure` says whether anyone has put a number on that company.
 - `linked_to_incident: false` marks a published figure whose source does not connect it to the incident (nib's growth is the example). It is never counted as a gain.
@@ -74,6 +76,7 @@ The tests use made-up fixtures and no network. `npm run verify` refetches every 
 
 | Question | Answer in short |
 |---|---|
+| What has Woolworths itself published as lost sales? | only its own: about $180m, of which about $140m in Australian Food (both confirmed) |
 | Which competitors gained sales after the Woolworths cyber attack? | Woolworths about $180m lost to 13 December (confirmed); Coles about $360m extra, 8 to 22 December (Coles' estimate) |
 | How much did Coles gain from the Woolworths outage? | estimated, about $360m, with the Coles wording quoted |
 | Did Aldi gain from the Woolworths cyber attack? | an analyst expects a gain; no figure published |

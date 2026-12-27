@@ -117,12 +117,14 @@
           "id": "wow-food-140",
           "company": "Woolworths",
           "phase": "after",
-          "basis": "statement",
+          "basis": "confirmed",
           "linked_to_incident": true,
           "published": "2026-12-15",
           "publisher": "BleepingComputer, quoting the Woolworths ASX notice of 14 December",
           "source_type": "press_quote_of_company_statement",
           "url": "https://www.bleepingcomputer.com/news/security/woolworths-reports-180-million-sales-loss-after-cyberattacks/",
+          "measure": "The part of the group sales lost, 8 to 13 December, that was in Australian Food",
+          "part_of": "wow-180",
           "quote": "Group sales to 13 December have been negatively impacted by approximately $180 million with an impact of approximately $140 million in Australian Food"
         },
         {

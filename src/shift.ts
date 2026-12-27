@@ -1,4 +1,4 @@
-import { asksRecovery, asksWhoWasHit, caveats, otherCompanies, writtenAsOf, writtenSince } from "./ask.ts";
+import { asksOwnFigures, asksRecovery, asksWhoWasHit, caveats, otherCompanies, writtenAsOf, writtenSince } from "./ask.ts";
 
 const sydney = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney", year: "numeric", month: "2-digit", day: "2-digit" });
 export const sydneyDay = (at: Date): string => sydney.format(at);
@@ -20,6 +20,8 @@ export type Evidence = {
   estimated_by?: string;
   /** a part of the business the record is about, such as poultry; said in the answer after the main figures */
   topic?: string;
+  /** the id of a figure this one is already inside, so the two are never added or counted twice */
+  part_of?: string;
   /** says whether service was, or still is not, back */
   recovery?: boolean;
 };
@@ -145,13 +147,13 @@ export function shift(data: Data, business: string, incidentDate: string | null,
   const found = findMention(data, business, incidentDate);
   const listed = found && question ? listedWith(data, question, found) : [];
   if (!listed.length) return main;
-  const also = listed.map((m) => one(data, m.incident.business, null, asOf, now));
+  const also = listed.map((m) => one(data, m.incident.business, null, asOf, now, "", main.scope !== undefined));
   const answer = [main.answer, ...also.map((a) => `${a.business}: ${a.answer}`)].join(" ");
   const sources = [...new Set([main, ...also].flatMap((a) => a.sources))];
   return { ...main, also, answer, brief: answer, sources, source_count: sources.length, confidence: Math.min(main.confidence, ...also.map((a) => a.confidence)) };
 }
 
-function one(data: Data, business: string, incidentDate: string | null, asOf: string | null, now: Date, question = "") {
+function one(data: Data, business: string, incidentDate: string | null, asOf: string | null, now: Date, question = "", ownOnly = false) {
   const today = sydneyDay(now);
   const cutoff = asOf && asOf < today ? asOf : today;
   const found = findMention(data, business, incidentDate);
@@ -164,6 +166,7 @@ function one(data: Data, business: string, incidentDate: string | null, asOf: st
       : `no checked record of an incident for "${business.slice(0, 120)}"${incidentDate ? ` around ${incidentDate}` : ""}; covered: ${data.incidents.map((i) => `${i.business} (${i.incident_date})`).join(", ")}`;
     return {
       ...base,
+      scope: undefined as string | undefined,
       status: "unknown",
       confirmed: [],
       estimated: [],
@@ -209,7 +212,8 @@ function one(data: Data, business: string, incidentDate: string | null, asOf: st
   if (competitors.length) unknown.push(`How much of ${incident.business}'s lost demand went to each competitor: figures cover different periods and measures and are not subtracted from one another.`);
 
   // who stands behind a figure is said inside its own item, so it cannot be read as part of the one before
-  const basis = (e: Evidence) => (e.basis === "confirmed" ? "; confirmed by the company" : e.estimated_by ? `; estimated by ${e.estimated_by}` : "");
+  const basis = (e: Evidence) => (e.basis === "confirmed" ? "; confirmed by the company" : e.estimated_by ? `; estimated by ${e.estimated_by}` : "") + (e.part_of ? "; part of the total above, not on top of it" : "");
+  const count = (list: Evidence[], b: Evidence["basis"]) => list.filter((e) => e.basis === b && !e.part_of).length;
   const line = (e: Evidence) => `${e.company}: "${e.quote}" (${e.publisher}, ${e.published}${basis(e)}).`;
   const headline = seen.filter((e) => e.phase === "after" && e.linked_to_incident && e.measure);
   // the figure of the company asked about opens the answer, so it is counted below but not quoted again
@@ -219,7 +223,7 @@ function one(data: Data, business: string, incidentDate: string | null, asOf: st
   const rest = headline.filter((e) => e.id !== asked?.figure);
   const figures = headline.length
     ? [
-        `Published figures${rest.length < headline.length ? ", including this one" : ""}: ${headline.filter((e) => e.basis === "confirmed").length} confirmed, ${headline.filter((e) => e.basis === "estimated").length} estimated.`,
+        `Published figures${rest.length < headline.length ? ", including this one" : ""}: ${count(headline, "confirmed")} confirmed, ${count(headline, "estimated")} estimated.`,
         ...rest.filter((e) => e.basis === "confirmed").map(line),
         ...rest.filter((e) => e.basis === "estimated").map(line),
       ].join(" ")
@@ -262,6 +266,50 @@ function one(data: Data, business: string, incidentDate: string | null, asOf: st
     notes.push(note);
     unknown.push(note);
   }
+  // the label is for what was asked: one company's gain is not better known because another's loss is confirmed
+  const strength = (list: Evidence[]) => (list.some((e) => e.basis === "confirmed") ? 0.85 : list.length ? 0.6 : 0);
+  const word = /^(independent|grocers|warehouse|chemist|and|non|grocery|overlap|fresh|produce|growers|all|australian?|households|other|small|retailers|importers|exporters|goods|time|sensitive|theory)$/i;
+  const speakers = [...new Set([...incident.competitors.map((c) => c.name), ...incident.evidence.map((e) => e.company)])]
+    .filter((c) => c !== incident.business)
+    .map((name) => ({ name, words: (name.match(/[A-Za-z]{3,}/g) ?? []).filter((w) => !word.test(w)) }))
+    .filter((c) => c.words.length);
+  const owners = ownOnly ? [incident.business] : asksOwnFigures(question, [{ name: incident.business, words: [...incident.aliases, ...(incident.cased ?? [])] }, ...speakers], incident.business, STRUCK);
+  if (owners.length) {
+    // only what each company itself published: its confirmed figures, its own estimates, and, with neither, its own words
+    const its = (c: string) => seen.filter((e) => e.company === c && e.phase === "after" && e.linked_to_incident);
+    const figured = (c: string) => its(c).filter((e) => e.measure && (e.basis === "confirmed" || e.estimated_by === `${c} itself`));
+    const words = (c: string) => its(c).filter((e) => e.basis === "statement" && /company_(statement|release|figures)$/.test(e.source_type));
+    const full = (e: Evidence) => `${e.measure ? `${e.measure}: ` : ""}"${e.quote}" (${e.publisher}, ${e.published}${basis(e)}; ${e.url}).`;
+    const kept = owners.flatMap((c) => [...figured(c), ...words(c)]);
+    const parts = owners.map((c) => {
+      const list = figured(c);
+      if (list.length) return `${c}${c.endsWith("s") ? "'" : "'s"} own published figures: ${count(list, "confirmed")} confirmed, ${count(list, "estimated")} estimated. ${list.map(full).join(" ")}`;
+      const none = `${c}: no sales figure of its own linked to the incident, published by ${cutoff}, is in these records.`;
+      unknown.push(none);
+      return [none, words(c).length ? `What it has said: ${words(c).map(full).join(" ")}` : ""].filter(Boolean).join(" ");
+    });
+    const scope = `${owners.join(" and ")}: own published figures only`;
+    const text = [...notes, ...parts, "Figures from anyone else are left out, as only these were asked for."].join(" ");
+    const its_sources = [...new Set(kept.map((e) => e.url))];
+    const sure = Math.min(limit, ...owners.map((c) => strength(figured(c))));
+    return {
+      ...base,
+      scope: scope as string | undefined,
+      status: sure ? "evidence" : "unknown",
+      incident: { id: incident.id, date: incident.incident_date, sector: incident.sector, description: incident.description },
+      confirmed: kept.filter((e) => e.basis === "confirmed"),
+      estimated: kept.filter((e) => e.basis === "estimated"),
+      statements: kept.filter((e) => e.basis === "statement"),
+      competitors: competitors.filter((c) => owners.includes(c.name)),
+      unknown: unknown.filter((u) => notes.includes(u) || owners.some((c) => u.startsWith(`${c}:`))),
+      answer: text,
+      reason: `${kept.length} checked quote(s) from ${owners.join(" and ")} published by ${cutoff}; records last checked ${data.checked_on}`,
+      sources: its_sources,
+      source_count: its_sources.length,
+      brief: text,
+      confidence: sure,
+    };
+  }
   const summary = silent
     ? [
         ...notes,
@@ -270,8 +318,6 @@ function one(data: Data, business: string, incidentDate: string | null, asOf: st
         known.length ? `What is published: ${known.join(" ")}` : "",
       ].filter(Boolean).join(" ")
     : [...notes, shop, asked ? describe(asked) : "", figures, ...without.map(describe), detail].filter(Boolean).join(" ");
-  // the label is for what was asked: one company's gain is not better known because another's loss is confirmed
-  const strength = (list: Evidence[]) => (list.some((e) => e.basis === "confirmed") ? 0.85 : list.length ? 0.6 : 0);
   const best = asked
     ? asked.figure !== "unknown" ? strength(seen.filter((e) => e.id === asked.figure)) : asked.gain_from_incident === "unknown" ? 0 : 0.4
     : early ? 0 : strength(headline);
@@ -281,6 +327,7 @@ function one(data: Data, business: string, incidentDate: string | null, asOf: st
 
   return {
     ...base,
+    scope: undefined as string | undefined,
     status: label ? "evidence" : "unknown",
     incident: { id: incident.id, date: incident.incident_date, sector: incident.sector, description: incident.description },
     confirmed: of("confirmed"),

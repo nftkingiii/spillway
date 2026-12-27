@@ -63,8 +63,38 @@ export function caveats(question: string, business: string): { notes: string[]; 
   return { notes, limit };
 }
 
+const SAID = "(?:say|says|said|report(?:s|ed)?|publish(?:es|ed)?|disclos(?:e|es|ed)|announc(?:e|es|ed)|confirm(?:s|ed)?|estimat(?:e|es|ed)|stat(?:e|es|ed)|admit(?:s|ted)?|reveal(?:s|ed)?|releas(?:e|es|ed)|put)";
+const FIGURE = "(?:loss(?:es)?|sales|figures?|numbers?|estimates?|gains?|costs?|revenue)";
+
+/**
+ * The companies whose own published figures are all the question asks for ("What has Woolworths itself published?",
+ * "Coles' own estimate"); empty when it also asks about anyone else. `first` is the business the incident happened to.
+ */
+export function asksOwnFigures(question: string, companies: { name: string; words: string[] }[], first: string, struck: RegExp): string[] {
+  // "not analyst estimates" asks for fewer figures, not for the analysts'
+  const wanted = question.replace(/\b(not|without|excluding|exclude|rather than|instead of|separately from|leave out|ignor(e|ing))\b[^.?!;]*/gi, "");
+  if (/\b(where|who(?!\s+(?:estimat|said|publish|report|confirm|made|gave|put))|whom|competitors?|rivals?|alternatives?|analysts?|others|beneficiar\w+|industr(?:y|ies))\b/i.test(wanted)) return [];
+  const named = companies.map(({ name, words }) => {
+    const n = `\\b(?:${words.map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?:\\s+(?:group|limited|ltd|private|supermarkets))*`;
+    const has = (p: string) => new RegExp(p, "i").test(question);
+    const by = new RegExp(`\\b(?:according to|(?:${SAID}|figures?|numbers?|statements?)\\s+(?:by|from))\\s+${n}\\b`, "i").exec(question);
+    const own =
+      has(`${n}(?:['’]s?)?\\s+own\\b`) ||
+      has(`${n}['’]s?(?:\\s*(?:,|and|&)\\s*(?:and\\s+)?[\\w ]{2,40}?['’]s?){1,3}\\s+own\\b`) ||
+      has(`${n}\\s+(?:itself|themselves)\\b`) ||
+      has(`\\b(?:has|have|did|does|do)\\s+${n}(?:\\s+(?:publicly|officially|ever|so far))*\\s+${SAID}\\b`) ||
+      has(`\\b(?:what|${FIGURE})\\s+(?:that\\s+)?${n}\\s+(?:has\\s+|have\\s+)?${SAID}\\b`) ||
+      (by !== null && !struck.test(question.slice(by.index + by[0].length)));
+    return { name, own, mentioned: has(`${n}\\b`), possessive: has(`${n}['’]s?\\s+(?:[\\w-]+\\s+){0,3}?${FIGURE}\\b`) };
+  });
+  if (!named.some((c) => c.own)) return [];
+  // a competitor named for another reason is part of the question too
+  if (named.some((c) => c.mentioned && !c.own && !c.possessive && c.name !== first)) return [];
+  return named.filter((c) => c.own || c.possessive).map((c) => c.name);
+}
+
 const ORDINARY = new Set(
-  "Australia Australian Australians Christmas Boxing Day New Year Black Friday ASX ABS ABC UK US USA Britain London Sydney Melbourne Brisbane Perth Adelaide Queensland Victoria NSW WA SA State States United Kingdom Zealand January February March April May June July August September October November December Monday Tuesday Wednesday Thursday Friday Saturday Sunday I AUD USD DDoS DDOS IT AI Q1 Q2 Q3 Q4 FY26 FY27 The A An And Or In Of For Which What Who Where When Why How Did Do Does Has Have Is Are Was Were Will Can Could Please Answer Give Show List Estimate Confirm Explain Tell Compare Summarise Summarize Group Limited Ltd Private Warehouse Supermarkets Department Telegraph Spillway".split(" "),
+  "Australia Australian Australians Christmas Boxing Day New Year Black Friday ASX ABS ABC UK US USA Britain London Sydney Melbourne Brisbane Perth Adelaide Queensland Victoria NSW WA SA State States United Kingdom Zealand January February March April May June July August September October November December Jan Feb Mar Apr Jun Jul Aug Sep Sept Oct Nov Dec Mon Tue Tues Wed Thu Thur Thurs Fri Sat Sun Monday Tuesday Wednesday Thursday Friday Saturday Sunday I AUD USD DDoS DDOS IT AI Q1 Q2 Q3 Q4 FY26 FY27 The A An And Or In Of For Which What Who Where When Why How Did Do Does Has Have Is Are Was Were Will Can Could Please Answer Give Show List Estimate Confirm Explain Tell Compare Summarise Summarize Group Limited Ltd Private Warehouse Supermarkets Department Telegraph Spillway".split(" "),
 );
 
 /** Companies the question names that are not in `known`, and whether each is named as having had an incident itself. */
@@ -72,8 +102,8 @@ export function otherCompanies(question: string, known: string[], struck: RegExp
   let text = question;
   for (const k of [...known].sort((a, b) => b.length - a.length)) text = text.replace(new RegExp(`(?<![\\w&])${k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w&])`, "gi"), (m) => "_".repeat(m.length));
   const out: { name: string; ownIncident: boolean }[] = [];
-  for (const m of text.matchAll(/\b[A-Z][\w&.-]*(?:\s+(?:(?:&|and|of)\s+)?(?:[A-Z][\w&.-]*|\d{1,3}\b))*/g)) {
-    // an opening word or a month can be joined to a name: trim both ends
+  for (const m of text.matchAll(/\b[A-Z](?:[\w&-]|\.(?=\w))*(?:\s+(?:(?:&|and|of)\s+)?(?:[A-Z](?:[\w&-]|\.(?=\w))*|\d{1,3}\b))*/g)) {
+    // a full stop ends a name, so two sentences are never read as one; an opening word or a month can be joined to a name: trim both ends
     const words = m[0].replace(/[.]+$/, "").split(/\s+/);
     const plain = (w: string | undefined) => w !== undefined && (ORDINARY.has(w) || /^(&|and|of|\d+)$/.test(w));
     while (words.length && plain(words[0])) words.shift();
